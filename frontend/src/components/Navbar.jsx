@@ -46,27 +46,35 @@ export const Navbar = () => {
         {/* Main Navbar Top Row */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
-            {/* Official Brand Logo */}
-            <a
-              href="/"
-              onClick={handleLogoClick}
-              className="flex items-center space-x-3 cursor-pointer group select-none active:scale-95 transition-transform"
-              title="CineLedger - Home"
-            >
-              <img
-                src="/logo.png"
-                alt="CineLedger Logo"
-                className="h-10 w-auto object-contain bg-transparent border-0 group-hover:opacity-90 transition-opacity"
-              />
-              <div>
+            {/* Official Brand Logo (Image reloads, text navigates without reloading) */}
+            <div className="flex items-center space-x-3">
+              <button
+                type="button"
+                onClick={handleLogoClick}
+                className="cursor-pointer active:scale-90 transition-transform p-0.5 rounded-lg hover:opacity-85 focus:outline-none"
+                title="Reload CineLedger"
+                aria-label="Reload CineLedger"
+              >
+                <img
+                  src="/logo.png"
+                  alt="CineLedger Logo"
+                  className="h-10 w-auto object-contain bg-transparent border-0"
+                />
+              </button>
+
+              <Link
+                to="/"
+                className="flex flex-col cursor-pointer select-none group"
+                title="CineLedger Home"
+              >
                 <span className="text-xl font-extrabold tracking-tight text-slate-900 flex items-center gap-1.5 group-hover:text-emerald-700 transition-colors">
                   CINE<span className="gradient-text">LEDGER</span>
                 </span>
                 <span className="block text-[10px] tracking-widest text-slate-400 uppercase font-medium">
                   SINCE 2026 • TICKETING & BOX OFFICE
                 </span>
-              </div>
-            </a>
+              </Link>
+            </div>
 
             {/* Right Controls: Location Button + User Profile */}
             <div className="flex items-center space-x-2.5">
