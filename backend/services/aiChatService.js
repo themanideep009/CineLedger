@@ -1,6 +1,7 @@
 const Movie = require('../models/Movie');
 const Show = require('../models/Show');
 const Ticket = require('../models/Ticket');
+const Booking = require('../models/Booking');
 const Theatre = require('../models/Theatre');
 
 /**
@@ -21,10 +22,22 @@ async function processAiChatMessage({ message, userId = null }) {
     theatres = await Theatre.find({});
 
     if (userId) {
-      userTickets = await Ticket.find({ userId }).populate({
-        path: 'showId',
-        populate: [{ path: 'movieId' }, { path: 'theatreId' }],
-      });
+      const userBookings = await Booking.find({ customerId: userId, status: 'CONFIRMED' })
+        .populate({
+          path: 'showId',
+          populate: [{ path: 'movieId' }, { path: 'theatreId' }],
+        })
+        .sort({ createdAt: -1 });
+
+      const bookingIds = userBookings.map((b) => b._id);
+      const tickets = await Ticket.find({ bookingId: { $in: bookingIds } });
+      const ticketMap = new Map();
+      tickets.forEach((t) => ticketMap.set(t.bookingId.toString(), t));
+
+      userTickets = userBookings.map((b) => ({
+        booking: b,
+        ticket: ticketMap.get(b._id.toString()) || null,
+      }));
     }
   } catch (err) {
     console.error('Error fetching database context for AI chat:', err);
@@ -122,11 +135,14 @@ async function processAiChatMessage({ message, userId = null }) {
 
     if (userTickets.length > 0) {
       let ticketList = userTickets
-        .map((t, idx) => {
-          const mTitle = t.showId?.movieId?.title || 'Movie Show';
-          const tName = t.showId?.theatreId?.name || 'PVR Cinema';
-          const seatsStr = t.seats ? t.seats.join(', ') : 'Seats';
-          return `${idx + 1}. 🎟️ **${mTitle}**\n   • Ticket ID: \`${t.ticketCode}\` \n   • Venue: ${tName}\n   • Seats: **${seatsStr}** | Total: ₹${t.totalPrice}`;
+        .map((item, idx) => {
+          const b = item.booking;
+          const t = item.ticket;
+          const mTitle = b.showId?.movieId?.title || 'Movie Show';
+          const tName = b.showId?.theatreId?.name || 'Partner Cinema';
+          const seatsStr = b.seatIds && b.seatIds.length > 0 ? b.seatIds.join(', ') : 'Seats';
+          const ticketIdStr = t?.ticketId || 'CL-TICKET';
+          return `${idx + 1}. 🎟️ **${mTitle}**\n   • Ticket ID: \`${ticketIdStr}\` \n   • Venue: ${tName}\n   • Seats: **${seatsStr}** | Total: ₹${b.totalAmount || 0}`;
         })
         .join('\n\n');
 
@@ -147,7 +163,7 @@ async function processAiChatMessage({ message, userId = null }) {
 
   // 6. Theatre / Venue / Location Queries
   if (/theatre|theater|pvr|inox|cinema|location|mumbai|delhi|bengaluru|hyderabad|city|cities/i.test(query)) {
-    const tNames = theatres.map((t) => `• **${t.name}** (${t.city}) — _${t.totalScreens} Screens_`).join('\n');
+    const tNames = theatres.map((t) => `• **${t.name}** (${t.city}${t.state ? ', ' + t.state : ''})`).join('\n');
     return {
       reply: `📍 **CineLedger Partner Theatres & Cities:**\n\n${tNames || '• PVR Grand Phoenix Mall (Mumbai)\n• INOX Leisure Forum (Bengaluru)\n• PVR Director Cut (Delhi)'}\n\nAll our partner venues feature 4K Laser Projection, Dolby Atmos sound, and real-time seat reservation sync!`,
       intent: 'THEATRE_INFO',

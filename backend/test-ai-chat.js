@@ -16,7 +16,11 @@ function testChat(message) {
         let body = '';
         res.on('data', (chunk) => (body += chunk));
         res.on('end', () => {
-          resolve(JSON.parse(body));
+          try {
+            resolve(JSON.parse(body));
+          } catch (e) {
+            resolve(body);
+          }
         });
       }
     );
@@ -49,3 +53,4 @@ async function runTests() {
 }
 
 runTests().catch(console.error);
+

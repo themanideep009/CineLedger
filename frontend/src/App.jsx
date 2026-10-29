@@ -95,7 +95,7 @@ export function App() {
                       path="/producer-dashboard"
                       element={
                         <ProtectedRoute allowedRoles={['PRODUCER', 'SUPER_ADMIN']}>
-                          <CollectionsDashboard />
+                          <ProducerDashboard />
                         </ProtectedRoute>
                       }
                     />

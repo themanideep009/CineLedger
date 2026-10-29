@@ -62,9 +62,9 @@ export const SeatMapPage = () => {
   // Keep email & phone synced when user loads
   useEffect(() => {
     if (user) {
-      if (!customerName && user.name) setCustomerName(user.name);
-      if (!customerEmail && user.email) setCustomerEmail(user.email);
-      if (!customerPhone && user.phone) setCustomerPhone(user.phone);
+      setCustomerName((prev) => prev || user.name || '');
+      setCustomerEmail((prev) => prev || user.email || '');
+      setCustomerPhone((prev) => prev || user.phone || '');
     }
   }, [user]);
 

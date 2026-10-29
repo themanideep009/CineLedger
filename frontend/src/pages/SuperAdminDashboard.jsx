@@ -9,7 +9,6 @@ import {
   CheckCircle2,
   Lock,
   Search,
-  AlertOctagon,
   PlusCircle,
 } from 'lucide-react';
 

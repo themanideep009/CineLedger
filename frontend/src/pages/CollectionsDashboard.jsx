@@ -17,7 +17,6 @@ import {
   ShieldCheck,
   Film,
   MapPin,
-  Database,
   Filter,
   PlusCircle,
   Printer,
@@ -31,7 +30,6 @@ import {
   Users,
   Calendar,
   Layers,
-  Search,
 } from 'lucide-react';
 
 export const CollectionsDashboard = () => {
@@ -169,8 +167,11 @@ export const CollectionsDashboard = () => {
   const financials = settlement?.financials || {};
   const auditStatus = settlement?.auditStatus || {};
 
-  // Extract unique cities from breakdown for filter dropdown
+  // Extract unique cities & movies from data for filter dropdowns
   const availableCities = Array.from(new Set(breakdown.byCity.map((item) => item.city)));
+  const availableMovies = Array.from(
+    new Map(showsData.map((s) => [s.movie?._id, s.movie?.title])).entries()
+  ).filter(([id, title]) => id && title);
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
@@ -318,6 +319,22 @@ export const CollectionsDashboard = () => {
 
           {/* Filter Bar */}
           <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-800 text-xs">
+              <Film className="w-3.5 h-3.5 text-amber-400" />
+              <select
+                value={selectedMovie}
+                onChange={(e) => setSelectedMovie(e.target.value)}
+                className="bg-transparent text-slate-200 outline-none text-xs"
+              >
+                <option value="" className="bg-slate-900">All Movies</option>
+                {availableMovies.map(([id, title]) => (
+                  <option key={id} value={id} className="bg-slate-900">
+                    {title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="flex items-center gap-2 bg-slate-900 px-3 py-1.5 rounded-xl border border-slate-800 text-xs">
               <MapPin className="w-3.5 h-3.5 text-cyan-400" />
               <select

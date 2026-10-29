@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Ticket, Clock, Building2, QrCode, ArrowRight, Mail, MessageSquare, Send, Check } from 'lucide-react';
+import { Ticket, Clock, Building2, QrCode, ArrowRight, Mail, MessageSquare } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 
 export const MyBookingsPage = () => {
@@ -42,7 +42,7 @@ export const MyBookingsPage = () => {
       });
 
       if (!res.ok) throw new Error('Failed to dispatch notifications');
-      const data = await res.json();
+      await res.json();
 
       addToast({
         title: 'Ticket Dispatched! 🎟️',

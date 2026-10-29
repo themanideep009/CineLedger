@@ -10,16 +10,12 @@ import {
   MessageSquare,
   Settings,
   Gift,
-  Copy,
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   MapPin,
   ShieldCheck,
-  Send,
   Trash2,
   Ticket,
-  Sparkles
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { AiChatbotPanel } from './AiChatbotWidget';

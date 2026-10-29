@@ -263,7 +263,10 @@ router.post('/phone/verify-otp', async (req, res) => {
         email: user.email,
         phone: user.phone,
         role: user.role,
+        producerCompany: user.producerCompany,
+        theatreId: user.theatreId,
         authProvider: user.authProvider,
+        picture: user.picture,
       },
     });
   } catch (error) {

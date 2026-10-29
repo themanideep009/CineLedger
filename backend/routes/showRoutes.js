@@ -30,9 +30,7 @@ router.get('/', async (req, res) => {
         ]
       }).select('_id');
 
-      if (theatres.length > 0) {
-        filter.theatreId = { $in: theatres.map((t) => t._id) };
-      }
+      filter.theatreId = { $in: theatres.map((t) => t._id) };
     }
 
     if (date) {

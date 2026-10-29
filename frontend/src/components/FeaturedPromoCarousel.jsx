@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ChevronLeft, ChevronRight, Sparkles, Film, Trophy, Mic, ArrowRight, Play, Star, MapPin, Ticket } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Sparkles, Trophy, Mic, ArrowRight, Play, Star, MapPin, Ticket } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export const FeaturedPromoCarousel = ({ shows = [] }) => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { X, ArrowRight, User, Mail, CheckCircle2 } from 'lucide-react';
@@ -14,18 +14,8 @@ export const GoogleAuthButton = ({ onSuccessRedirect }) => {
 
   const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID || '';
 
-  // Initialize official Google Identity Services SDK if Client ID is configured
-  useEffect(() => {
-    if (GOOGLE_CLIENT_ID && window.google?.accounts?.id) {
-      window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: handleGoogleCredentialResponse,
-      });
-    }
-  }, [GOOGLE_CLIENT_ID]);
-
   // Decode JWT credential from Google Identity Services
-  const handleGoogleCredentialResponse = async (response) => {
+  const handleGoogleCredentialResponse = useCallback(async (response) => {
     try {
       setLoading(true);
       const jwtToken = response.credential;
@@ -54,10 +44,21 @@ export const GoogleAuthButton = ({ onSuccessRedirect }) => {
         addToast(res.error || 'Google login failed', 'error');
       }
     } catch (err) {
+      console.error('Google credential parse error:', err);
       setLoading(false);
       addToast('Failed to process Google sign-in response', 'error');
     }
-  };
+  }, [googleLogin, addToast, onSuccessRedirect]);
+
+  // Initialize official Google Identity Services SDK if Client ID is configured
+  useEffect(() => {
+    if (GOOGLE_CLIENT_ID && window.google?.accounts?.id) {
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: handleGoogleCredentialResponse,
+      });
+    }
+  }, [GOOGLE_CLIENT_ID, handleGoogleCredentialResponse]);
 
   const handleGoogleClick = () => {
     setError('');

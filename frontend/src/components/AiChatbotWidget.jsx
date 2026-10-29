@@ -1,15 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bot, Send, X, Sparkles, RefreshCw, ChevronDown, User, MessageSquare, Ticket, Film, ShieldCheck, Tag } from 'lucide-react';
+import { Bot, Send, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
 
 /**
  * CineBot AI Chatbot Panel Component
  * Connects to live MongoDB backend (/api/ai-chat) for real movie catalog, tickets, and refund inquiries.
  */
-export const AiChatbotPanel = ({ onClose, isFloating = false }) => {
+export const AiChatbotPanel = ({ onClose, _isFloating = false }) => {
   const { user } = useAuth();
-  const navigate = useNavigate();
 
   const [messages, setMessages] = useState([
     {

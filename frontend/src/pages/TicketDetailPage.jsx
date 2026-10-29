@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { CheckCircle2, ShieldCheck, Printer, Copy, Check, ArrowLeft, Lock, Sparkles, X, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, ShieldCheck, Printer, Copy, Check, ArrowLeft, Lock, X, ShieldAlert } from 'lucide-react';
 
 export const TicketDetailPage = () => {
   const { ticketId } = useParams();

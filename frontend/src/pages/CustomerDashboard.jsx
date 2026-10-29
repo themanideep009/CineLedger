@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, MapPin, Clock, ChevronDown, Building2, Ticket, Sparkles, Mic, Trophy, Star, ShieldCheck, Play } from 'lucide-react';
+import { Search, MapPin, Clock, ChevronDown, Building2, Sparkles, Mic, Trophy, Star, ShieldCheck, Play } from 'lucide-react';
 import { useCity } from '../context/CityContext';
 import { useAuth } from '../context/AuthContext';
 import { FeaturedPromoCarousel } from '../components/FeaturedPromoCarousel';

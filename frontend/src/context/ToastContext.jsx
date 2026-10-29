@@ -6,20 +6,37 @@ const ToastContext = createContext();
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
 
-  const addToast = useCallback((message, type = 'info', duration = 4000) => {
-    const id = Date.now() + Math.random().toString(36).substr(2, 9);
-    setToasts((prev) => [...prev, { id, message, type }]);
-
-    if (duration) {
-      setTimeout(() => {
-        removeToast(id);
-      }, duration);
-    }
-  }, []);
-
   const removeToast = useCallback((id) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const addToast = useCallback((messageOrObj, type = 'info', duration = 4000) => {
+    const id = Date.now() + Math.random().toString(36).substr(2, 9);
+    let messageText = '';
+    let toastType = type;
+    let toastDuration = duration;
+
+    if (typeof messageOrObj === 'object' && messageOrObj !== null) {
+      const { title, message, type: objType, duration: objDuration } = messageOrObj;
+      if (title && message) {
+        messageText = `${title}: ${message}`;
+      } else {
+        messageText = message || title || '';
+      }
+      if (objType) toastType = objType;
+      if (objDuration !== undefined) toastDuration = objDuration;
+    } else {
+      messageText = String(messageOrObj || '');
+    }
+
+    setToasts((prev) => [...prev, { id, message: messageText, type: toastType }]);
+
+    if (toastDuration) {
+      setTimeout(() => {
+        removeToast(id);
+      }, toastDuration);
+    }
+  }, [removeToast]);
 
   const icons = {
     success: <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />,

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Tag, X, Check, Copy, Sparkles, Percent, ShieldCheck } from 'lucide-react';
+import { Tag, X, Check, Copy, Sparkles, ShieldCheck } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 
 export const OffersModal = ({ isOpen, onClose }) => {

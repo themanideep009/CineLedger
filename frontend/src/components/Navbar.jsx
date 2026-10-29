@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useCity } from '../context/CityContext';
 import { CustomerProfileDrawer } from './CustomerProfileDrawer';
@@ -21,7 +21,6 @@ import {
 export const Navbar = () => {
   const { user } = useAuth();
   const { selectedCity, openCityModal } = useCity();
-  const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const [drawerOpen, setDrawerOpen] = useState(false);

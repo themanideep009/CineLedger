@@ -7,6 +7,18 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem('cineledger_token') || null);
   const [loading, setLoading] = useState(true);
 
+  const login = (newToken, userData) => {
+    localStorage.setItem('cineledger_token', newToken);
+    setToken(newToken);
+    setUser(userData);
+  };
+
+  const logout = () => {
+    localStorage.removeItem('cineledger_token');
+    setToken(null);
+    setUser(null);
+  };
+
   useEffect(() => {
     if (token) {
       fetch('/api/auth/me', {
@@ -20,25 +32,15 @@ export const AuthProvider = ({ children }) => {
           setUser(data.user);
         })
         .catch(() => {
-          logout();
+          localStorage.removeItem('cineledger_token');
+          setToken(null);
+          setUser(null);
         })
         .finally(() => setLoading(false));
     } else {
       setLoading(false);
     }
   }, [token]);
-
-  const login = (newToken, userData) => {
-    localStorage.setItem('cineledger_token', newToken);
-    setToken(newToken);
-    setUser(userData);
-  };
-
-  const logout = () => {
-    localStorage.removeItem('cineledger_token');
-    setToken(null);
-    setUser(null);
-  };
 
   // Preset demo accounts for rapid role testing
   const quickLoginAs = async (email, password) => {

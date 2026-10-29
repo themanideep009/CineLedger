@@ -1,4 +1,4 @@
-const { dispatchTicketNotifications } = require('../../backend/services/notificationService');
+const { dispatchTicketNotifications } = require('./services/notificationService');
 
 async function testNotifications() {
   const result = await dispatchTicketNotifications({
@@ -17,3 +17,4 @@ async function testNotifications() {
 }
 
 testNotifications().catch(console.error);
+
