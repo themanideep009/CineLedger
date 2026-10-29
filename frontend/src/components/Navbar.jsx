@@ -31,6 +31,15 @@ export const Navbar = () => {
   // Determine active sub-navbar category
   const activeCategory = searchParams.get('category') || (location.pathname === '/' ? 'PLAYS' : '');
 
+  const handleLogoClick = (e) => {
+    e.preventDefault();
+    if (location.pathname === '/' && !location.search) {
+      window.location.reload();
+    } else {
+      window.location.href = '/';
+    }
+  };
+
   return (
     <>
       <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs transition-colors duration-300">
@@ -38,21 +47,26 @@ export const Navbar = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             {/* Official Brand Logo */}
-            <Link to="/" className="flex items-center space-x-3 cursor-pointer">
+            <a
+              href="/"
+              onClick={handleLogoClick}
+              className="flex items-center space-x-3 cursor-pointer group select-none active:scale-95 transition-transform"
+              title="CineLedger - Home"
+            >
               <img
                 src="/logo.png"
                 alt="CineLedger Logo"
-                className="h-10 w-auto object-contain bg-transparent border-0"
+                className="h-10 w-auto object-contain bg-transparent border-0 group-hover:opacity-90 transition-opacity"
               />
               <div>
-                <span className="text-xl font-extrabold tracking-tight text-slate-900 flex items-center gap-1.5">
+                <span className="text-xl font-extrabold tracking-tight text-slate-900 flex items-center gap-1.5 group-hover:text-emerald-700 transition-colors">
                   CINE<span className="gradient-text">LEDGER</span>
                 </span>
                 <span className="block text-[10px] tracking-widest text-slate-400 uppercase font-medium">
                   SINCE 2026 • TICKETING & BOX OFFICE
                 </span>
               </div>
-            </Link>
+            </a>
 
             {/* Right Controls: Location Button + User Profile */}
             <div className="flex items-center space-x-2.5">

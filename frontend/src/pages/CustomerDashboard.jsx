@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, MapPin, Clock, ChevronDown, Building2, Sparkles, Mic, Trophy, Star, ShieldCheck, Play } from 'lucide-react';
+import { Search, MapPin, Clock, ChevronDown, Building2, Sparkles, Mic, Trophy, Star, ShieldCheck, Play, Zap } from 'lucide-react';
 import { useCity } from '../context/CityContext';
 import { useAuth } from '../context/AuthContext';
 import { FeaturedPromoCarousel } from '../components/FeaturedPromoCarousel';
@@ -169,24 +169,43 @@ export const CustomerDashboard = () => {
 
         <div className="relative z-10 max-w-3xl space-y-5">
           {/* Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-extrabold uppercase tracking-wider shadow-sm backdrop-blur-md">
+          <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold tracking-wide shadow-sm backdrop-blur-md">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>Next-Gen Ticketing & Box Office Verification Engine</span>
+            <span>Official Box Office Partner • 100% Verified Tickets</span>
           </div>
 
           {/* Heading */}
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-white leading-tight">
-            Every Seat. Every Ticket. <br />
-            <span className="text-emerald-400">Every Verified Stage & Collection.</span>
+            Don't Just Watch. <br />
+            <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-cyan-300 bg-clip-text text-transparent">
+              Experience Live Stage & Shows.
+            </span>
           </h1>
 
           {/* Subtitle */}
           <p className="text-slate-300 text-xs sm:text-sm md:text-base leading-relaxed font-medium">
-            Real-time seat mapping with atomic double-booking protection, instant QR code passes, and auditable stage & show box-office reporting.
+            Choose your seats with interactive live stage maps, get instant digital QR entry passes sent to WhatsApp &amp; Email, and enjoy 100% verified authentic bookings.
           </p>
 
+          {/* Quick Real-App Value Highlights */}
+          <div className="flex flex-wrap items-center gap-2.5 pt-1 text-[11px] sm:text-xs text-slate-300 font-semibold">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-900/80 border border-slate-700/80 backdrop-blur-xs">
+              <Zap className="w-3.5 h-3.5 text-emerald-400" /> Instant QR Gate Pass
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-900/80 border border-slate-700/80 backdrop-blur-xs">
+              <Sparkles className="w-3.5 h-3.5 text-amber-400" /> Live Interactive Seat Map
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-900/80 border border-slate-700/80 backdrop-blur-xs">
+              <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" /> Direct Theatre Box Office
+            </span>
+          </div>
+
           {/* Search Controls (Clean & Full-Width inside First Card) */}
-          <div className="pt-3 max-w-2xl">
+          <div className="pt-2 max-w-2xl">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-4 top-4" />
               <input
@@ -194,7 +213,7 @@ export const CustomerDashboard = () => {
                 placeholder="Search plays, theatre, events, language, genre..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-11 pr-4 py-3.5 bg-slate-900 border border-slate-700 rounded-2xl text-sm font-semibold text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 shadow-inner transition-all"
+                className="w-full pl-11 pr-4 py-3.5 bg-slate-900/90 border border-slate-700 rounded-2xl text-sm font-semibold text-white placeholder:text-slate-400 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-400/20 shadow-inner transition-all backdrop-blur-xs"
               />
               {search && (
                 <button
