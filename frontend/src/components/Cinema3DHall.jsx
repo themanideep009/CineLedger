@@ -877,16 +877,20 @@ export const Cinema3DHall = ({
 
   // Smart Sweetspot Pick ("✦ Best 2 Seats")
   const handleBestSeatsPick = () => {
+    if (selectedSeats.length >= 10) return;
     const sweetspotCodes = ['D5', 'D6', 'D4', 'D7', 'C5', 'C6', 'E5', 'E6'];
-    const available = sweetspotCodes.filter((code) => !bookedSeats.includes(code));
-    if (available.length >= 2) {
-      const pick1 = available[0];
-      const pick2 = available[1];
-      if (!selectedSeats.includes(pick1)) onToggleSeat(pick1);
-      if (!selectedSeats.includes(pick2)) onToggleSeat(pick2);
-      handleSeatPov(pick1);
-    } else if (available.length === 1) {
-      if (!selectedSeats.includes(available[0])) onToggleSeat(available[0]);
+    const available = sweetspotCodes.filter(
+      (code) => !bookedSeats.includes(code) && !selectedSeats.includes(code)
+    );
+    const remainingSlots = 10 - selectedSeats.length;
+    const toPick = Math.min(remainingSlots, 2);
+
+    if (toPick >= 2 && available.length >= 2) {
+      onToggleSeat(available[0]);
+      onToggleSeat(available[1]);
+      handleSeatPov(available[0]);
+    } else if (toPick >= 1 && available.length >= 1) {
+      onToggleSeat(available[0]);
       handleSeatPov(available[0]);
     }
   };
@@ -1142,7 +1146,10 @@ export const Cinema3DHall = ({
         {selectedSeats.length > 0 && (
           <div className="text-emerald-400 font-black text-xs flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>{selectedSeats.length} Seat(s) Selected</span>
+            <span>
+              {selectedSeats.length}/10 Seat(s) Selected
+              {selectedSeats.length >= 10 ? ' (Max Limit)' : ''}
+            </span>
           </div>
         )}
       </div>

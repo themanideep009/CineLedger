@@ -98,6 +98,8 @@ export const SeatMapPage = () => {
     return selectedSeats.includes(seatCode);
   };
 
+  const MAX_SEATS = 10;
+
   const toggleSeat = (seatCode) => {
     if (isSeatBooked(seatCode)) return;
     setConflictError('');
@@ -105,6 +107,15 @@ export const SeatMapPage = () => {
     if (selectedSeats.includes(seatCode)) {
       setSelectedSeats(selectedSeats.filter((s) => s !== seatCode));
     } else {
+      if (selectedSeats.length >= MAX_SEATS) {
+        addToast({
+          title: 'Seat Limit Reached',
+          message: 'You can select a maximum of 10 seats per booking transaction.',
+          type: 'warning',
+        });
+        setConflictError('Maximum 10 seats allowed per booking. Please proceed to checkout or deselect a seat.');
+        return;
+      }
       setSelectedSeats([...selectedSeats, seatCode]);
     }
   };
@@ -114,6 +125,16 @@ export const SeatMapPage = () => {
   const handleOpenCheckout = (e) => {
     e.preventDefault();
     if (selectedSeats.length === 0) return;
+
+    if (selectedSeats.length > MAX_SEATS) {
+      addToast({
+        title: 'Seat Limit Exceeded',
+        message: 'You can book a maximum of 10 seats at a time.',
+        type: 'warning',
+      });
+      setConflictError('Maximum 10 seats allowed per booking transaction.');
+      return;
+    }
 
     if (!user) {
       navigate('/login');
@@ -432,12 +453,28 @@ export const SeatMapPage = () => {
           </div>
 
           <div className="space-y-3 border-y border-slate-100 py-4 text-xs font-semibold">
-            <div className="flex justify-between text-slate-600">
+            <div className="flex justify-between items-center text-slate-600">
               <span>Selected Seats:</span>
-              <span className="font-extrabold text-slate-900">
-                {selectedSeats.length > 0 ? selectedSeats.join(', ') : 'None'}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-slate-900 max-w-[120px] truncate">
+                  {selectedSeats.length > 0 ? selectedSeats.join(', ') : 'None'}
+                </span>
+                <span
+                  className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                    selectedSeats.length >= MAX_SEATS
+                      ? 'bg-rose-100 text-rose-700 border border-rose-300'
+                      : 'bg-emerald-100 text-emerald-800'
+                  }`}
+                >
+                  {selectedSeats.length}/{MAX_SEATS}
+                </span>
+              </div>
             </div>
+            {selectedSeats.length >= MAX_SEATS && (
+              <div className="text-[11px] font-bold text-amber-800 bg-amber-50 p-2 rounded-xl border border-amber-200">
+                ⚠️ Maximum 10 seats reached per booking.
+              </div>
+            )}
             <div className="flex justify-between text-slate-600">
               <span>Price per seat:</span>
               <span className="text-slate-900 font-bold">₹{show.price}</span>

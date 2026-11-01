@@ -18,6 +18,11 @@ router.post('/', verifyToken, async (req, res) => {
       return res.status(400).json({ message: 'showId and a non-empty seatIds array are required.' });
     }
 
+    // Maximum 10 seats allowed per booking
+    if (seatIds.length > 10) {
+      return res.status(400).json({ message: 'Maximum 10 seats allowed per booking transaction.' });
+    }
+
     const bookingSource = source === 'counter' ? 'counter' : 'online';
 
     // Counter bookings require THEATRE_ADMIN or SUPER_ADMIN
