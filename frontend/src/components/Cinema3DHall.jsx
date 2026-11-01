@@ -18,25 +18,46 @@ const ROWS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 const COLS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 // Spacing & Dimensions
-const SEAT_WIDTH = 0.52;
-const SEAT_DEPTH = 0.55;
-const AISLE_GAP = 0.7; // Center aisle between seat 5 and 6
-const ROW_SPACING = 1.25;
+const SEAT_WIDTH = 0.54;
+const SEAT_DEPTH = 0.56;
+const AISLE_GAP = 0.72; // Center aisle between seat 5 and 6
+const ROW_SPACING = 1.28;
 const ROW_RISE = 0.38; // Stadium rake height step per row
 const SCREEN_Z = -3.8;
 const SCREEN_WIDTH = 13.5;
 const SCREEN_HEIGHT = 5.2;
 const SCREEN_CURVE_RADIUS = 16.0;
 
-// Internal Category tier info
+// Category tier info with rich cinema velvet colors
 const getSeatTier = (row) => {
   if (['A', 'B'].includes(row)) {
-    return { name: 'VIP Recliner Suite', color: '#f59e0b', priceMultiplier: 1.4 };
+    return {
+      name: 'VIP Recliner Suite',
+      color: '#f59e0b',
+      baseHex: 0xd97706, // Warm Cognac / Amber Velvet
+      emissiveHex: 0x451a03,
+      trimHex: 0xfde68a,
+      priceMultiplier: 1.4,
+    };
   }
   if (['C', 'D', 'E'].includes(row)) {
-    return { name: 'Prime IMAX Sweetspot', color: '#10b981', priceMultiplier: 1.15 };
+    return {
+      name: 'Prime IMAX Sweetspot',
+      color: '#10b981',
+      baseHex: 0x059669, // Rich Emerald / Jade Velvet
+      emissiveHex: 0x022c22,
+      trimHex: 0x6ee7b7,
+      priceMultiplier: 1.15,
+    };
   }
-  return { name: 'Standard Executive', color: '#64748b', priceMultiplier: 1.0 };
+  return {
+    name: 'Standard Executive',
+    color: '#38bdf8',
+    baseHex: 0x2563eb, // Royal Sapphire / Indigo Velvet
+    emissiveHex: 0x0f295c,
+    trimHex: 0x93c5fd,
+    priceMultiplier: 1.0,
+  };
 };
 
 export const Cinema3DHall = ({
@@ -101,6 +122,40 @@ export const Cinema3DHall = ({
 
     return new THREE.Vector3(xOffset, yPos, zPos);
   }, []);
+
+  /* -------------------------------------------------------------------------
+     Generate Row Badge Canvas Texture (A, B, C...)
+     ------------------------------------------------------------------------- */
+  const createRowBadgeSprite = (letter) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+
+    // Circular badge
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+    ctx.beginPath();
+    ctx.arc(64, 64, 52, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    // Letter
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 58px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(letter, 64, 66);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(0.65, 0.65, 1);
+    return sprite;
+  };
 
   /* -------------------------------------------------------------------------
      Generate Fallback Screen Canvas Texture (CineLedger Dolby Glow)
@@ -170,10 +225,11 @@ export const Cinema3DHall = ({
     const width = containerRef.current.clientWidth;
     const height = containerRef.current.clientHeight || 560;
 
-    // 1. Scene
+    // 1. Scene with pleasant cinematic dark background (not pitch black)
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x070b14);
-    scene.fog = new THREE.FogExp2(0x070b14, 0.035);
+    scene.background = new THREE.Color(0x0a101d);
+    // Gentle linear distance fog that does NOT extinguish seats
+    scene.fog = new THREE.Fog(0x0a101d, 18, 42);
 
     // 2. Camera
     const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 100);
@@ -190,14 +246,14 @@ export const Cinema3DHall = ({
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.1;
+    renderer.toneMappingExposure = 1.05;
 
     // 4. OrbitControls
     const controls = new OrbitControls(camera, canvasRef.current);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.target.set(0, 1.4, 2.5);
-    controls.maxPolarAngle = Math.PI / 2 - 0.04; // Don't flip below floor
+    controls.maxPolarAngle = Math.PI / 2 - 0.04;
     controls.minDistance = 2.2;
     controls.maxDistance = 22.0;
 
@@ -208,44 +264,56 @@ export const Cinema3DHall = ({
     engine.renderer = renderer;
     engine.controls = controls;
 
-    // 5. Lighting Setup
-    const ambientLight = new THREE.AmbientLight(0x1e293b, 1.2);
+    // 5. Balanced Cinematic Lighting Setup (Clear Visibility Without Being Too Bright)
+    // Soft balanced ambient light
+    const ambientLight = new THREE.AmbientLight(0x475569, 1.6);
     scene.add(ambientLight);
 
-    // Screen projector glow (key light projecting back into auditorium)
-    const projectorLight = new THREE.SpotLight(0xa7f3d0, 3.5);
+    // Hemisphere natural fill (sky cool slate, ground warm deep navy)
+    const hemiLight = new THREE.HemisphereLight(0x94a3b8, 0x1e293b, 1.0);
+    scene.add(hemiLight);
+
+    // Key auditorium top directional light
+    const keyLight = new THREE.DirectionalLight(0xf1f5f9, 1.1);
+    keyLight.position.set(0, 11, 10);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    scene.add(keyLight);
+
+    // Front soft bounce light from screen area
+    const frontFillLight = new THREE.DirectionalLight(0x6ee7b7, 0.5);
+    frontFillLight.position.set(0, 4.5, -2.0);
+    scene.add(frontFillLight);
+
+    // Screen projector glow
+    const projectorLight = new THREE.SpotLight(0xa7f3d0, 2.2);
     projectorLight.position.set(0, 3.2, SCREEN_Z + 0.2);
     projectorLight.target.position.set(0, 1.5, 6.0);
     projectorLight.angle = Math.PI / 2.8;
     projectorLight.penumbra = 0.85;
-    projectorLight.castShadow = true;
     scene.add(projectorLight);
     scene.add(projectorLight.target);
 
-    // Subtle auditorium ceiling ambient downlights
-    const downLight = new THREE.DirectionalLight(0x38bdf8, 0.8);
-    downLight.position.set(0, 12, 5);
-    scene.add(downLight);
-
     // Stage fill warm light
-    const stageLight = new THREE.PointLight(0xf59e0b, 1.5, 14);
+    const stageLight = new THREE.PointLight(0xf59e0b, 1.2, 14);
     stageLight.position.set(0, 0.4, SCREEN_Z + 1.2);
     scene.add(stageLight);
 
-    // Side sconce lights (Acoustic wall ambient lighting)
+    // Subtle side sconces on walls
     [-8.5, 8.5].forEach((xVal) => {
       [0, 5, 10].forEach((zVal) => {
-        const sconce = new THREE.PointLight(0x10b981, 0.8, 6.5);
+        const sconce = new THREE.PointLight(0x10b981, 0.65, 7.0);
         sconce.position.set(xVal, 2.5, zVal);
         scene.add(sconce);
       });
     });
 
-    // 6. Auditorium Architecture (Floor, Walls, Ceiling, Stage)
+    // 6. Auditorium Architecture (Floor, Stadium Tiers, Walls, Stage)
     // Carpet Floor (Stepped Stadium Base)
     const floorGeo = new THREE.PlaneGeometry(22, 28);
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x090d16,
+      color: 0x0f172a,
       roughness: 0.85,
       metalness: 0.1,
     });
@@ -257,14 +325,16 @@ export const Cinema3DHall = ({
 
     // Stadium Tier Steps (Raked Platforms under each row)
     ROWS.forEach((row, rIdx) => {
-      const tierWidth = 14.0;
+      const tierWidth = 14.2;
       const tierDepth = ROW_SPACING + 0.08;
       const tierHeight = rIdx * ROW_RISE + 0.1;
 
+      // Tier Platform
       const tierGeo = new THREE.BoxGeometry(tierWidth, tierHeight, tierDepth);
       const tierMat = new THREE.MeshStandardMaterial({
-        color: 0x0f172a,
-        roughness: 0.9,
+        color: 0x131d2e, // Deep navy-charcoal, clearly visible against seats
+        roughness: 0.8,
+        metalness: 0.15,
       });
       const tierMesh = new THREE.Mesh(tierGeo, tierMat);
       tierMesh.position.set(0, tierHeight / 2 - 0.05, 2.0 + rIdx * ROW_SPACING);
@@ -277,12 +347,21 @@ export const Cinema3DHall = ({
       const ledMesh = new THREE.Mesh(ledGeo, ledMat);
       ledMesh.position.set(0, tierHeight - 0.01, 2.0 + rIdx * ROW_SPACING - tierDepth / 2);
       scene.add(ledMesh);
+
+      // Row Letter Floating Badges at Aisle Ends (Left & Right)
+      const leftBadge = createRowBadgeSprite(row);
+      leftBadge.position.set(-5.6, tierHeight + 0.45, 2.0 + rIdx * ROW_SPACING);
+      scene.add(leftBadge);
+
+      const rightBadge = createRowBadgeSprite(row);
+      rightBadge.position.set(5.6, tierHeight + 0.45, 2.0 + rIdx * ROW_SPACING);
+      scene.add(rightBadge);
     });
 
     // Front Stage Platform below the screen
     const stageGeo = new THREE.BoxGeometry(16, 0.45, 3.2);
     const stageMat = new THREE.MeshStandardMaterial({
-      color: 0x0c1220,
+      color: 0x0f172a,
       roughness: 0.6,
       metalness: 0.2,
     });
@@ -293,7 +372,7 @@ export const Cinema3DHall = ({
 
     // Back & Side Acoustic Walls
     const wallMat = new THREE.MeshStandardMaterial({
-      color: 0x0a0f1d,
+      color: 0x0c1322,
       roughness: 0.95,
     });
     // Left Wall
@@ -380,35 +459,51 @@ export const Cinema3DHall = ({
     bezelMesh.position.copy(screenMesh.position);
     scene.add(bezelMesh);
 
-    // 8. Build 3D Seats Map
+    // 8. Build 3D Seats Map with Distinct Physical Parts & Colors
     const seatsMap = new Map();
 
-    // Base Seat Geometry Primitives (Reused for smooth GPU performance)
+    // Reusable Geometries
     const cushionGeo = new THREE.BoxGeometry(SEAT_WIDTH, 0.12, SEAT_DEPTH);
     const backGeo = new THREE.BoxGeometry(SEAT_WIDTH, 0.48, 0.1);
-    const headrestGeo = new THREE.BoxGeometry(SEAT_WIDTH * 0.75, 0.16, 0.12);
+    const headrestGeo = new THREE.BoxGeometry(SEAT_WIDTH * 0.78, 0.16, 0.12);
     const armGeo = new THREE.BoxGeometry(0.08, 0.26, SEAT_DEPTH * 0.9);
     const postGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.3, 8);
+    const trimGeo = new THREE.BoxGeometry(SEAT_WIDTH * 0.82, 0.03, 0.03);
+
+    // Dark graphite frame material for arms/pedestal
+    const armMat = new THREE.MeshStandardMaterial({
+      color: 0x111827,
+      roughness: 0.5,
+      metalness: 0.3,
+    });
+    const pedestalMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      metalness: 0.7,
+      roughness: 0.4,
+    });
 
     ROWS.forEach((row) => {
+      const tier = getSeatTier(row);
+
       COLS.forEach((col) => {
         const seatCode = `${row}${col}`;
         const pos = getSeatPosition(row, col);
 
         const seatGroup = new THREE.Group();
         seatGroup.position.copy(pos);
-        seatGroup.userData = { seatCode, row, col };
+        seatGroup.userData = { seatCode, row, col, tier };
 
-        // Determine Category Material
-        const tier = getSeatTier(row);
-        const isRecliner = ['A', 'B'].includes(row);
+        // Individual seat material instance initialized with tier velvet color
+        const seatVelvetMat = new THREE.MeshStandardMaterial({
+          color: tier.baseHex,
+          emissive: tier.emissiveHex,
+          emissiveIntensity: 0.2,
+          roughness: 0.65,
+          metalness: 0.1,
+        });
 
         // Seat Cushion
-        const cushionMat = new THREE.MeshStandardMaterial({
-          color: 0x334155,
-          roughness: 0.7,
-        });
-        const cushion = new THREE.Mesh(cushionGeo, cushionMat);
+        const cushion = new THREE.Mesh(cushionGeo, seatVelvetMat);
         cushion.position.set(0, 0.18, 0);
         cushion.castShadow = true;
         cushion.receiveShadow = true;
@@ -416,22 +511,21 @@ export const Cinema3DHall = ({
         seatGroup.add(cushion);
 
         // Backrest (Slightly tilted back)
-        const backrest = new THREE.Mesh(backGeo, cushionMat);
+        const backrest = new THREE.Mesh(backGeo, seatVelvetMat);
         backrest.position.set(0, 0.44, -SEAT_DEPTH / 2 + 0.05);
         backrest.rotation.x = -0.12;
         backrest.castShadow = true;
         backrest.userData = { isSeatPart: true, seatCode };
         seatGroup.add(backrest);
 
-        // Headrest (VIP recliners have larger luxury headrests)
-        const headrest = new THREE.Mesh(headrestGeo, cushionMat);
+        // Headrest
+        const headrest = new THREE.Mesh(headrestGeo, seatVelvetMat);
         headrest.position.set(0, 0.7, -SEAT_DEPTH / 2 + 0.08);
         headrest.rotation.x = -0.12;
         headrest.userData = { isSeatPart: true, seatCode };
         seatGroup.add(headrest);
 
-        // Armrests (Left & Right)
-        const armMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+        // Armrests (Left & Right) - Sleek graphite finish
         const leftArm = new THREE.Mesh(armGeo, armMat);
         leftArm.position.set(-SEAT_WIDTH / 2 - 0.04, 0.3, 0);
         seatGroup.add(leftArm);
@@ -441,19 +535,15 @@ export const Cinema3DHall = ({
         seatGroup.add(rightArm);
 
         // Base Pedestal
-        const pedestalMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8 });
         const pedestal = new THREE.Mesh(postGeo, pedestalMat);
         pedestal.position.set(0, 0.06, 0);
         seatGroup.add(pedestal);
 
-        // Golden/Emerald VIP Trim Strip
-        if (isRecliner || ['C', 'D', 'E'].includes(row)) {
-          const trimGeo = new THREE.BoxGeometry(SEAT_WIDTH * 0.85, 0.02, 0.02);
-          const trimMat = new THREE.MeshBasicMaterial({ color: tier.color });
-          const trim = new THREE.Mesh(trimGeo, trimMat);
-          trim.position.set(0, 0.78, -SEAT_DEPTH / 2 + 0.14);
-          seatGroup.add(trim);
-        }
+        // Colored Contour Piping on headrest
+        const trimMat = new THREE.MeshBasicMaterial({ color: tier.trimHex });
+        const trim = new THREE.Mesh(trimGeo, trimMat);
+        trim.position.set(0, 0.78, -SEAT_DEPTH / 2 + 0.14);
+        seatGroup.add(trim);
 
         scene.add(seatGroup);
         seatsMap.set(seatCode, seatGroup);
@@ -526,32 +616,39 @@ export const Cinema3DHall = ({
       const isSelected = selectedSeats.includes(seatCode);
       const isHovered = hoveredSeat === seatCode;
       const row = seatCode.charAt(0);
+      const tier = getSeatTier(row);
 
-      // Determine colors
-      let mainColor = 0x334155; // Default available
-      let emissiveColor = 0x000000;
-      let emissiveIntensity = 0;
+      // Distinct, tasteful velvet colors per category
+      let mainColor = tier.baseHex;
+      let emissiveColor = tier.emissiveHex;
+      let emissiveIntensity = 0.22;
+      let roughness = 0.65;
 
       if (isBooked) {
-        mainColor = 0x1e293b; // Muted dark booked
-        emissiveColor = 0x450a0a;
-        emissiveIntensity = 0.2;
+        // Clearly visible as a seat, but distinctly occupied (Rich Wine / Dark Burgundy Velvet)
+        mainColor = 0x581c3b;
+        emissiveColor = 0x270719;
+        emissiveIntensity = 0.15;
+        roughness = 0.85;
       } else if (isSelected) {
-        mainColor = 0x10b981; // Radiant Emerald Green
+        // Radiant Glowing Emerald
+        mainColor = 0x10b981;
         emissiveColor = 0x34d399;
-        emissiveIntensity = 0.7;
+        emissiveIntensity = 0.75;
+        roughness = 0.35;
       } else if (isHovered) {
-        mainColor = 0x38bdf8; // Sky Blue Hover
+        // Bright Sky Blue Hover
+        mainColor = 0x38bdf8;
         emissiveColor = 0x0284c7;
-        emissiveIntensity = 0.5;
-      } else if (['A', 'B'].includes(row)) {
-        mainColor = 0x3d2817; // VIP bronze/amber
+        emissiveIntensity = 0.6;
+        roughness = 0.4;
       }
 
-      // Apply to all cushion meshes inside seat group
+      // Apply to cushion meshes
       seatGroup.children.forEach((child) => {
         if (child.userData?.isSeatPart && child.material) {
           child.material.color.setHex(mainColor);
+          child.material.roughness = roughness;
           if (child.material.emissive) {
             child.material.emissive.setHex(emissiveColor);
             child.material.emissiveIntensity = emissiveIntensity;
@@ -879,34 +976,38 @@ export const Cinema3DHall = ({
       </div>
 
       {/* 3D Seat Status Legend & Categories Strip */}
-      <div className="bg-slate-900/90 px-4 py-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="bg-slate-900/95 px-4 py-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
         <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-1.5 text-slate-300">
-            <span className="w-3 h-3 rounded-md bg-slate-600 border border-slate-500" />
-            <span>Available</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-slate-300">
-            <span className="w-3 h-3 rounded-md bg-emerald-500 border border-emerald-400 shadow-sm shadow-emerald-500/50" />
-            <span className="font-bold text-emerald-400">Selected</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-slate-300">
-            <span className="w-3 h-3 rounded-md bg-slate-900 border border-rose-900/60" />
-            <span className="text-slate-500">Booked</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-amber-300 font-semibold">
-            <span className="w-3 h-3 rounded-md bg-amber-600/70 border border-amber-400" />
+          <div className="flex items-center gap-1.5 text-amber-300 font-bold">
+            <span className="w-3 h-3 rounded-md bg-amber-500 border border-amber-300 shadow-xs" />
             <span>VIP Recliner (Row A-B)</span>
           </div>
-          <div className="flex items-center gap-1.5 text-emerald-300 font-semibold">
-            <span className="w-3 h-3 rounded-md bg-emerald-600/70 border border-emerald-400" />
+
+          <div className="flex items-center gap-1.5 text-emerald-300 font-bold">
+            <span className="w-3 h-3 rounded-md bg-emerald-600 border border-emerald-400 shadow-xs" />
             <span>Prime IMAX Sweetspot (Row C-E)</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-sky-300 font-bold">
+            <span className="w-3 h-3 rounded-md bg-blue-600 border border-sky-400 shadow-xs" />
+            <span>Standard Executive (Row F-H)</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-rose-300 font-bold">
+            <span className="w-3 h-3 rounded-md bg-purple-900 border border-rose-800/80" />
+            <span className="text-rose-300">Booked / Sold</span>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-emerald-400 font-black">
+            <span className="w-3 h-3 rounded-md bg-emerald-400 border border-white shadow-sm shadow-emerald-400/80" />
+            <span>Selected</span>
           </div>
         </div>
 
         {selectedSeats.length > 0 && (
-          <div className="text-emerald-400 font-bold text-xs flex items-center gap-1.5">
+          <div className="text-emerald-400 font-black text-xs flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-            <span>{selectedSeats.length} Seat(s) Selected in 3D</span>
+            <span>{selectedSeats.length} Seat(s) Selected</span>
           </div>
         )}
       </div>
