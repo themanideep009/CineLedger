@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { PaymentModal } from '../components/PaymentModal';
 import { SeatFOVInspector } from '../components/SeatFOVInspector';
+import { Cinema3DHall } from '../components/Cinema3DHall';
 import {
   Film,
   Building2,
@@ -18,6 +19,8 @@ import {
   Mail,
   Phone,
   ShieldCheck,
+  Tv,
+  LayoutGrid,
 } from 'lucide-react';
 
 export const SeatMapPage = () => {
@@ -39,6 +42,7 @@ export const SeatMapPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [holdTimer, setHoldTimer] = useState(300); // 5 minutes seat hold reservation
+  const [viewLayout, setViewLayout] = useState('3D'); // '3D' or '2D'
 
   const fetchShowDetails = useCallback(async () => {
     try {
@@ -286,75 +290,134 @@ export const SeatMapPage = () => {
       {/* Main Grid & Checkout Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
         {/* Seat Layout (Left 2 cols) */}
-        <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-slate-200 shadow-md space-y-8">
-          {/* Cinema Screen Curve Visual */}
-          <div className="text-center space-y-2">
-            <div className="h-3 w-full bg-gradient-to-b from-emerald-500 to-emerald-200 rounded-t-full shadow-md border-t-2 border-emerald-600" />
-            <span className="text-[10px] uppercase tracking-widest text-slate-400 font-extrabold">
-              Cinema Screen (All Eyes Here)
-            </span>
+        <div className="lg:col-span-2 space-y-4">
+          {/* View Mode Switcher Header Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
+            <div className="flex items-center gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200">
+              <button
+                onClick={() => setViewLayout('3D')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                  viewLayout === '3D'
+                    ? 'bg-slate-950 text-white shadow-md ring-2 ring-emerald-500/40'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Tv className="w-3.5 h-3.5 text-emerald-400" />
+                <span>3D Cinema Hall</span>
+                <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full font-bold">
+                  Live POV
+                </span>
+              </button>
+
+              <button
+                onClick={() => setViewLayout('2D')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-black transition-all cursor-pointer ${
+                  viewLayout === '2D'
+                    ? 'bg-white text-slate-900 shadow-sm border border-slate-200'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5 text-slate-500" />
+                <span>2D Floor Grid</span>
+              </button>
+            </div>
+
+            {/* Quick helper badge */}
+            <div className="text-xs text-slate-500 flex items-center gap-2">
+              <span className="text-[11px] font-semibold hidden sm:inline">
+                {viewLayout === '3D'
+                  ? '🎮 Drag to rotate • Click seats in 3D'
+                  : '🗺️ Classical top-down floor layout'}
+              </span>
+            </div>
           </div>
 
-          {/* Seat Grid */}
-          <div className="overflow-x-auto pb-4">
-            <div className="min-w-[460px] space-y-2.5">
-              {rows.map((row) => (
-                <div key={row} className="flex items-center justify-center space-x-2">
-                  <span className="w-5 text-xs font-black text-slate-400 text-center">{row}</span>
-                  <div className="flex space-x-1.5">
-                    {cols.map((col) => {
-                      const seatCode = `${row}${col}`;
-                      const booked = isSeatBooked(seatCode);
-                      const selected = isSeatSelected(seatCode);
+          {/* Conditional View Rendering: 3D Cinema Hall vs 2D Grid */}
+          {viewLayout === '3D' ? (
+            <div className="space-y-4">
+              <Cinema3DHall
+                show={show}
+                selectedSeats={selectedSeats}
+                onToggleSeat={toggleSeat}
+                hoveredSeat={hoveredSeat}
+                setHoveredSeat={setHoveredSeat}
+              />
+            </div>
+          ) : (
+            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-md space-y-8">
+              {/* Cinema Screen Curve Visual */}
+              <div className="text-center space-y-2">
+                <div className="h-3 w-full bg-gradient-to-b from-emerald-500 to-emerald-200 rounded-t-full shadow-md border-t-2 border-emerald-600" />
+                <span className="text-[10px] uppercase tracking-widest text-slate-400 font-extrabold">
+                  Cinema Screen (All Eyes Here)
+                </span>
+              </div>
 
-                      let btnStyle =
-                        'bg-slate-100 text-slate-700 hover:bg-emerald-100 hover:border-emerald-500 border border-slate-200 font-bold';
-                      if (booked) {
-                        btnStyle = 'bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed line-through';
-                      } else if (selected) {
-                        btnStyle =
-                          bookingMode === 'counter'
-                            ? 'bg-amber-500 text-white font-extrabold border-amber-600 shadow-md'
-                            : 'bg-emerald-600 text-white font-extrabold border-emerald-700 shadow-md shadow-emerald-600/30 scale-105';
-                      }
+              {/* Seat Grid */}
+              <div className="overflow-x-auto pb-4">
+                <div className="min-w-[460px] space-y-2.5">
+                  {rows.map((row) => (
+                    <div key={row} className="flex items-center justify-center space-x-2">
+                      <span className="w-5 text-xs font-black text-slate-400 text-center">{row}</span>
+                      <div className="flex space-x-1.5">
+                        {cols.map((col) => {
+                          const seatCode = `${row}${col}`;
+                          const booked = isSeatBooked(seatCode);
+                          const selected = isSeatSelected(seatCode);
 
-                      return (
-                        <button
-                          key={seatCode}
-                          disabled={booked}
-                          onMouseEnter={() => setHoveredSeat(seatCode)}
-                          onMouseLeave={() => setHoveredSeat(null)}
-                          onClick={() => toggleSeat(seatCode)}
-                          className={`w-8 h-8 rounded-lg text-[11px] flex items-center justify-center transition-all cursor-pointer ${btnStyle}`}
-                        >
-                          {col}
-                        </button>
-                      );
-                    })}
-                  </div>
+                          let btnStyle =
+                            'bg-slate-100 text-slate-700 hover:bg-emerald-100 hover:border-emerald-500 border border-slate-200 font-bold';
+                          if (booked) {
+                            btnStyle =
+                              'bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed line-through';
+                          } else if (selected) {
+                            btnStyle =
+                              bookingMode === 'counter'
+                                ? 'bg-amber-500 text-white font-extrabold border-amber-600 shadow-md'
+                                : 'bg-emerald-600 text-white font-extrabold border-emerald-700 shadow-md shadow-emerald-600/30 scale-105';
+                          }
+
+                          return (
+                            <button
+                              key={seatCode}
+                              disabled={booked}
+                              onMouseEnter={() => setHoveredSeat(seatCode)}
+                              onMouseLeave={() => setHoveredSeat(null)}
+                              onClick={() => toggleSeat(seatCode)}
+                              className={`w-8 h-8 rounded-lg text-[11px] flex items-center justify-center transition-all cursor-pointer ${btnStyle}`}
+                            >
+                              {col}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
 
-          {/* Legend */}
-          <div className="flex items-center justify-center gap-6 pt-4 border-t border-slate-100 text-xs font-bold">
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-md bg-slate-100 border border-slate-300" />
-              <span className="text-slate-600">Available</span>
+              {/* Legend */}
+              <div className="flex items-center justify-center gap-6 pt-4 border-t border-slate-100 text-xs font-bold">
+                <div className="flex items-center gap-2">
+                  <div className="w-4 h-4 rounded-md bg-slate-100 border border-slate-300" />
+                  <span className="text-slate-600">Available</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-4 h-4 rounded-md bg-emerald-600 shadow-xs" />
+                  <span className="text-slate-900 font-extrabold">Selected</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-4 h-4 rounded-md bg-slate-200 border border-slate-300" />
+                  <span className="text-slate-400">Sold / Reserved</span>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-md bg-emerald-600 shadow-xs" />
-              <span className="text-slate-900 font-extrabold">Selected</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-4 rounded-md bg-slate-200 border border-slate-300" />
-              <span className="text-slate-400">Sold / Reserved</span>
-            </div>
-          </div>
+          )}
 
           {/* 3D Seat FOV Viewing Optics Inspector */}
-          <SeatFOVInspector seatCode={activeSeatCode} />
+          <div className="bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
+            <SeatFOVInspector seatCode={activeSeatCode} />
+          </div>
         </div>
 
         {/* Booking Summary & Customer Email Panel (Right 1 col) */}
