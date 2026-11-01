@@ -9,6 +9,9 @@ import {
   RotateCw,
   Layers,
   Tv,
+  ZoomIn,
+  ZoomOut,
+  RefreshCw,
 } from 'lucide-react';
 
 /* =========================================================================
@@ -91,9 +94,11 @@ export const Cinema3DHall = ({
   const [currentPovSeat, setCurrentPovSeat] = useState(null);
   const [autoRotate, setAutoRotate] = useState(false);
   const [hudInfo, setHudInfo] = useState(null);
+  const [isMaxZoom, setIsMaxZoom] = useState(false);
 
   const autoRotateRef = useRef(false);
   const activePresetRef = useRef('OVERVIEW');
+  const isMaxZoomRef = useRef(false);
 
   useEffect(() => {
     autoRotateRef.current = autoRotate;
@@ -105,7 +110,6 @@ export const Cinema3DHall = ({
 
   const bookedSeats = useMemo(() => show?.bookedSeats || [], [show?.bookedSeats]);
   const movieTitle = show?.movieId?.title || show?.movie?.title || 'CineLedger Premiere';
-  const posterUrl = show?.movieId?.posterUrl || show?.movie?.posterUrl || '/banners/theatre_hero.jpg';
 
   // Calculate World Position of any seat
   const getSeatPosition = useCallback((row, col) => {
@@ -158,63 +162,167 @@ export const Cinema3DHall = ({
   };
 
   /* -------------------------------------------------------------------------
-     Generate Fallback Screen Canvas Texture (CineLedger Dolby Glow)
+     Generate 3D Floating Screen Header Sign ("MAIN CINEMA SCREEN")
      ------------------------------------------------------------------------- */
-  const createScreenCanvasTexture = (title) => {
+  const createScreenHeaderSprite = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 160;
+    const ctx = canvas.getContext('2d');
+
+    // Rounded neon badge
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.roundRect(10, 10, 1004, 140, 28);
+    ctx.fill();
+
+    ctx.strokeStyle = '#10b981';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+
+    // Glowing indicator dot
+    ctx.fillStyle = '#34d399';
+    ctx.beginPath();
+    ctx.arc(75, 80, 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Sign Title
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 48px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('🎬 CINELEDGER MAIN CINEMA SCREEN', 530, 80);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(7.5, 1.2, 1);
+    return sprite;
+  };
+
+  /* -------------------------------------------------------------------------
+     Generate Authentic Screen Texture with Official CineLedger Logo
+     ------------------------------------------------------------------------- */
+  const createScreenCanvasTexture = useCallback((title) => {
     const canvas = document.createElement('canvas');
     canvas.width = 1920;
     canvas.height = 800;
     const ctx = canvas.getContext('2d');
 
-    // Cinematic deep dark gradient
-    const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-    grad.addColorStop(0, '#020617');
-    grad.addColorStop(0.5, '#0f172a');
-    grad.addColorStop(1, '#022c22');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Glowing border frame
-    ctx.strokeStyle = '#10b981';
-    ctx.lineWidth = 14;
-    ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
-
-    // Ambient glow accents
-    ctx.fillStyle = 'rgba(16, 185, 129, 0.15)';
-    ctx.beginPath();
-    ctx.arc(canvas.width / 2, canvas.height / 2, 380, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Brand badge
-    ctx.fillStyle = '#10b981';
-    ctx.font = 'bold 36px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('CINEMA EXPERIENCE • DOLBY ATMOS & LASER 4K', canvas.width / 2, 220);
-
-    // Movie title
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '900 82px sans-serif';
-    ctx.fillText(title.toUpperCase(), canvas.width / 2, 380);
-
-    // Subtitle
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '600 38px sans-serif';
-    ctx.fillText('IMMERSIVE 3D SCREEN VIEW • SELECT YOUR SEATS BELOW', canvas.width / 2, 470);
-
-    // Sound Bar & Visualizer
-    ctx.fillStyle = '#34d399';
-    const bars = 28;
-    const barW = 16;
-    const startX = canvas.width / 2 - (bars * (barW + 8)) / 2;
-    for (let i = 0; i < bars; i++) {
-      const h = 20 + Math.sin(i * 0.4) * 45 + Math.random() * 25;
-      ctx.fillRect(startX + i * (barW + 8), 580 - h / 2, barW, h);
-    }
-
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
+
+    const renderScreenContent = (logoImg = null) => {
+      // 1. Deep OLED Cinema Gradient
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, '#030712');
+      grad.addColorStop(0.35, '#0a1526');
+      grad.addColorStop(0.7, '#06201b');
+      grad.addColorStop(1, '#020617');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 2. Glowing outer frame (Neon Emerald & Cyan)
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 12;
+      ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
+
+      // Inner accent frame
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(34, 34, canvas.width - 68, canvas.height - 68);
+
+      // 3. Central Ambient Radial Glow behind the Logo
+      const radialGlow = ctx.createRadialGradient(
+        canvas.width / 2,
+        220,
+        20,
+        canvas.width / 2,
+        220,
+        380
+      );
+      radialGlow.addColorStop(0, 'rgba(16, 185, 129, 0.32)');
+      radialGlow.addColorStop(0.6, 'rgba(6, 78, 59, 0.14)');
+      radialGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = radialGlow;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 4. Draw Official CineLedger Logo Image
+      if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
+        const logoAspect = logoImg.naturalWidth / logoImg.naturalHeight;
+        const targetH = 135;
+        const targetW = targetH * logoAspect;
+        const logoX = canvas.width / 2 - targetW / 2;
+        const logoY = 85;
+
+        ctx.save();
+        ctx.shadowColor = '#10b981';
+        ctx.shadowBlur = 32;
+        ctx.drawImage(logoImg, logoX, logoY, targetW, targetH);
+        ctx.restore();
+      }
+
+      // 5. Official CineLedger Screen Typography
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 62px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.letterSpacing = '3px';
+      ctx.fillText('CINELEDGER', canvas.width / 2, 280);
+
+      // Sub-line
+      ctx.fillStyle = '#34d399';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.letterSpacing = '5px';
+      ctx.fillText('IMMERSIVE 4K LASER SCREEN • DOLBY ATMOS 7.1.4', canvas.width / 2, 325);
+
+      // 6. Movie Title Feature Banner Box
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+      const bannerW = 1040;
+      const bannerH = 95;
+      const bannerX = (canvas.width - bannerW) / 2;
+      const bannerY = 370;
+      ctx.fillRect(bannerX, bannerY, bannerW, bannerH);
+
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(bannerX, bannerY, bannerW, bannerH);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 44px sans-serif';
+      ctx.fillText((title || 'PREMIERE SHOW').toUpperCase(), canvas.width / 2, 434);
+
+      // 7. Arrow Indicators ("ALL EYES HERE • MAIN SCREEN")
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.letterSpacing = '3px';
+      ctx.fillText('◀ ◀ ◀   MAIN CINEMA STAGE SCREEN (ALL EYES HERE)   ▶ ▶ ▶', canvas.width / 2, 530);
+
+      // 8. Animated-style Dolby Audio Visualizer wavebars at bottom
+      ctx.fillStyle = '#10b981';
+      const bars = 36;
+      const barW = 14;
+      const startX = canvas.width / 2 - (bars * (barW + 8)) / 2;
+      for (let i = 0; i < bars; i++) {
+        const h = 18 + Math.sin(i * 0.35) * 44 + (i % 4) * 8;
+        ctx.fillRect(startX + i * (barW + 8), 660 - h / 2, barW, h);
+      }
+
+      texture.needsUpdate = true;
+    };
+
+    // Initial render without image
+    renderScreenContent();
+
+    // Load actual /logo.png
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = '/logo.png';
+    img.onload = () => {
+      renderScreenContent(img);
+    };
+
     return texture;
-  };
+  }, []);
 
   /* -------------------------------------------------------------------------
      Initialize Three.js Auditorium Scene
@@ -228,11 +336,11 @@ export const Cinema3DHall = ({
     // 1. Scene with pleasant cinematic dark background (not pitch black)
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0a101d);
-    // Gentle linear distance fog that does NOT extinguish seats
-    scene.fog = new THREE.Fog(0x0a101d, 18, 42);
+    // Large distance fog so auditorium NEVER disappears on zoom out
+    scene.fog = new THREE.Fog(0x0a101d, 35, 120);
 
-    // 2. Camera
-    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 100);
+    // 2. Camera with large far clipping plane
+    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 250);
     camera.position.set(0, 6.8, 14.2);
 
     // 3. Renderer
@@ -248,14 +356,14 @@ export const Cinema3DHall = ({
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
 
-    // 4. OrbitControls
+    // 4. OrbitControls with fixed maxDistance so auditorium never clips or disappears
     const controls = new OrbitControls(camera, canvasRef.current);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.target.set(0, 1.4, 2.5);
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
-    controls.minDistance = 2.2;
-    controls.maxDistance = 22.0;
+    controls.minDistance = 2.0;
+    controls.maxDistance = 16.5; // Strictly clamped so auditorium remains fully in frame!
 
     // Store in ref
     const engine = engineRef.current;
@@ -264,16 +372,13 @@ export const Cinema3DHall = ({
     engine.renderer = renderer;
     engine.controls = controls;
 
-    // 5. Balanced Cinematic Lighting Setup (Clear Visibility Without Being Too Bright)
-    // Soft balanced ambient light
+    // 5. Balanced Cinematic Lighting Setup
     const ambientLight = new THREE.AmbientLight(0x475569, 1.6);
     scene.add(ambientLight);
 
-    // Hemisphere natural fill (sky cool slate, ground warm deep navy)
     const hemiLight = new THREE.HemisphereLight(0x94a3b8, 0x1e293b, 1.0);
     scene.add(hemiLight);
 
-    // Key auditorium top directional light
     const keyLight = new THREE.DirectionalLight(0xf1f5f9, 1.1);
     keyLight.position.set(0, 11, 10);
     keyLight.castShadow = true;
@@ -281,12 +386,10 @@ export const Cinema3DHall = ({
     keyLight.shadow.mapSize.height = 1024;
     scene.add(keyLight);
 
-    // Front soft bounce light from screen area
     const frontFillLight = new THREE.DirectionalLight(0x6ee7b7, 0.5);
     frontFillLight.position.set(0, 4.5, -2.0);
     scene.add(frontFillLight);
 
-    // Screen projector glow
     const projectorLight = new THREE.SpotLight(0xa7f3d0, 2.2);
     projectorLight.position.set(0, 3.2, SCREEN_Z + 0.2);
     projectorLight.target.position.set(0, 1.5, 6.0);
@@ -295,7 +398,6 @@ export const Cinema3DHall = ({
     scene.add(projectorLight);
     scene.add(projectorLight.target);
 
-    // Stage fill warm light
     const stageLight = new THREE.PointLight(0xf59e0b, 1.2, 14);
     stageLight.position.set(0, 0.4, SCREEN_Z + 1.2);
     scene.add(stageLight);
@@ -310,8 +412,7 @@ export const Cinema3DHall = ({
     });
 
     // 6. Auditorium Architecture (Floor, Stadium Tiers, Walls, Stage)
-    // Carpet Floor (Stepped Stadium Base)
-    const floorGeo = new THREE.PlaneGeometry(22, 28);
+    const floorGeo = new THREE.PlaneGeometry(24, 32);
     const floorMat = new THREE.MeshStandardMaterial({
       color: 0x0f172a,
       roughness: 0.85,
@@ -323,16 +424,15 @@ export const Cinema3DHall = ({
     floorMesh.receiveShadow = true;
     scene.add(floorMesh);
 
-    // Stadium Tier Steps (Raked Platforms under each row)
+    // Stadium Tier Steps
     ROWS.forEach((row, rIdx) => {
       const tierWidth = 14.2;
       const tierDepth = ROW_SPACING + 0.08;
       const tierHeight = rIdx * ROW_RISE + 0.1;
 
-      // Tier Platform
       const tierGeo = new THREE.BoxGeometry(tierWidth, tierHeight, tierDepth);
       const tierMat = new THREE.MeshStandardMaterial({
-        color: 0x131d2e, // Deep navy-charcoal, clearly visible against seats
+        color: 0x131d2e,
         roughness: 0.8,
         metalness: 0.15,
       });
@@ -341,7 +441,7 @@ export const Cinema3DHall = ({
       tierMesh.receiveShadow = true;
       scene.add(tierMesh);
 
-      // Subtle step safety LED strip along the front of each row
+      // Step safety LED strip
       const ledGeo = new THREE.BoxGeometry(tierWidth, 0.02, 0.04);
       const ledMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
       const ledMesh = new THREE.Mesh(ledGeo, ledMat);
@@ -370,23 +470,23 @@ export const Cinema3DHall = ({
     stageMesh.receiveShadow = true;
     scene.add(stageMesh);
 
-    // Back & Side Acoustic Walls
+    // Side Acoustic Walls
     const wallMat = new THREE.MeshStandardMaterial({
       color: 0x0c1322,
       roughness: 0.95,
     });
-    // Left Wall
-    const lWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 9, 28), wallMat);
+    const lWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 9, 32), wallMat);
     lWall.position.set(-8.8, 4.5, 5);
     scene.add(lWall);
-    // Right Wall
-    const rWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 9, 28), wallMat);
+
+    const rWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 9, 32), wallMat);
     rWall.position.set(8.8, 4.5, 5);
     scene.add(rWall);
-    // Back Wall
-    const bWall = new THREE.Mesh(new THREE.BoxGeometry(18, 9, 0.4), wallMat);
-    bWall.position.set(0, 4.5, 14.5);
-    scene.add(bWall);
+
+    // Floating 3D Screen Sign ("MAIN CINEMA SCREEN")
+    const headerSign = createScreenHeaderSprite();
+    headerSign.position.set(0, 6.3, SCREEN_Z + 0.3);
+    scene.add(headerSign);
 
     // 7. Curved Cinema Screen (IMAX Curve)
     const curveRadius = SCREEN_CURVE_RADIUS;
@@ -402,32 +502,14 @@ export const Cinema3DHall = ({
       curveAngle
     );
 
-    // Screen Material with Texture
-    let screenTex = createScreenCanvasTexture(movieTitle);
-    if (posterUrl) {
-      const loader = new THREE.TextureLoader();
-      loader.load(
-        posterUrl,
-        (loadedTex) => {
-          loadedTex.colorSpace = THREE.SRGBColorSpace;
-          if (engine.screenMesh) {
-            engine.screenMesh.material.map = loadedTex;
-            engine.screenMesh.material.needsUpdate = true;
-          }
-        },
-        undefined,
-        () => {
-          // Fallback texture already loaded
-        }
-      );
-    }
-
+    // Screen Material with CineLedger Official Logo Texture
+    const screenTex = createScreenCanvasTexture(movieTitle);
     const screenMat = new THREE.MeshStandardMaterial({
       map: screenTex,
       emissive: 0xffffff,
       emissiveMap: screenTex,
-      emissiveIntensity: 0.45,
-      roughness: 0.35,
+      emissiveIntensity: 0.5,
+      roughness: 0.3,
       metalness: 0.1,
       side: THREE.DoubleSide,
     });
@@ -459,10 +541,9 @@ export const Cinema3DHall = ({
     bezelMesh.position.copy(screenMesh.position);
     scene.add(bezelMesh);
 
-    // 8. Build 3D Seats Map with Distinct Physical Parts & Colors
+    // 8. Build 3D Seats Map
     const seatsMap = new Map();
 
-    // Reusable Geometries
     const cushionGeo = new THREE.BoxGeometry(SEAT_WIDTH, 0.12, SEAT_DEPTH);
     const backGeo = new THREE.BoxGeometry(SEAT_WIDTH, 0.48, 0.1);
     const headrestGeo = new THREE.BoxGeometry(SEAT_WIDTH * 0.78, 0.16, 0.12);
@@ -470,7 +551,6 @@ export const Cinema3DHall = ({
     const postGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.3, 8);
     const trimGeo = new THREE.BoxGeometry(SEAT_WIDTH * 0.82, 0.03, 0.03);
 
-    // Dark graphite frame material for arms/pedestal
     const armMat = new THREE.MeshStandardMaterial({
       color: 0x111827,
       roughness: 0.5,
@@ -493,7 +573,6 @@ export const Cinema3DHall = ({
         seatGroup.position.copy(pos);
         seatGroup.userData = { seatCode, row, col, tier };
 
-        // Individual seat material instance initialized with tier velvet color
         const seatVelvetMat = new THREE.MeshStandardMaterial({
           color: tier.baseHex,
           emissive: tier.emissiveHex,
@@ -502,7 +581,7 @@ export const Cinema3DHall = ({
           metalness: 0.1,
         });
 
-        // Seat Cushion
+        // Cushion
         const cushion = new THREE.Mesh(cushionGeo, seatVelvetMat);
         cushion.position.set(0, 0.18, 0);
         cushion.castShadow = true;
@@ -510,7 +589,7 @@ export const Cinema3DHall = ({
         cushion.userData = { isSeatPart: true, seatCode };
         seatGroup.add(cushion);
 
-        // Backrest (Slightly tilted back)
+        // Backrest
         const backrest = new THREE.Mesh(backGeo, seatVelvetMat);
         backrest.position.set(0, 0.44, -SEAT_DEPTH / 2 + 0.05);
         backrest.rotation.x = -0.12;
@@ -525,7 +604,7 @@ export const Cinema3DHall = ({
         headrest.userData = { isSeatPart: true, seatCode };
         seatGroup.add(headrest);
 
-        // Armrests (Left & Right) - Sleek graphite finish
+        // Armrests
         const leftArm = new THREE.Mesh(armGeo, armMat);
         leftArm.position.set(-SEAT_WIDTH / 2 - 0.04, 0.3, 0);
         seatGroup.add(leftArm);
@@ -534,12 +613,12 @@ export const Cinema3DHall = ({
         rightArm.position.set(SEAT_WIDTH / 2 + 0.04, 0.3, 0);
         seatGroup.add(rightArm);
 
-        // Base Pedestal
+        // Pedestal
         const pedestal = new THREE.Mesh(postGeo, pedestalMat);
         pedestal.position.set(0, 0.06, 0);
         seatGroup.add(pedestal);
 
-        // Colored Contour Piping on headrest
+        // Trim
         const trimMat = new THREE.MeshBasicMaterial({ color: tier.trimHex });
         const trim = new THREE.Mesh(trimGeo, trimMat);
         trim.position.set(0, 0.78, -SEAT_DEPTH / 2 + 0.14);
@@ -552,11 +631,11 @@ export const Cinema3DHall = ({
 
     engine.seatsMap = seatsMap;
 
-    // 9. Animation & Render Loop
+    // 9. Animation & Render Loop + Zoom Distance Monitor
     const animate = () => {
       engine.animId = requestAnimationFrame(animate);
 
-      // Camera Position Lerp (Smooth Gliding to POV / Presets)
+      // Camera Position Lerp
       if (engine.isTransitioning && engine.targetCamPos) {
         camera.position.lerp(engine.targetCamPos, 0.07);
         controls.target.lerp(engine.targetLookAt, 0.07);
@@ -568,6 +647,20 @@ export const Cinema3DHall = ({
           camera.position.copy(engine.targetCamPos);
           controls.target.copy(engine.targetLookAt);
           engine.isTransitioning = false;
+        }
+      }
+
+      // Detect Max Zoom Out distance
+      const dist = camera.position.distanceTo(controls.target);
+      if (dist >= controls.maxDistance - 0.35) {
+        if (!isMaxZoomRef.current) {
+          isMaxZoomRef.current = true;
+          setIsMaxZoom(true);
+        }
+      } else if (dist < controls.maxDistance - 0.6) {
+        if (isMaxZoomRef.current) {
+          isMaxZoomRef.current = false;
+          setIsMaxZoom(false);
         }
       }
 
@@ -602,10 +695,10 @@ export const Cinema3DHall = ({
       renderer.dispose();
       screenTex.dispose();
     };
-  }, [getSeatPosition, movieTitle, posterUrl]);
+  }, [getSeatPosition, movieTitle, createScreenCanvasTexture]);
 
   /* -------------------------------------------------------------------------
-     Update Dynamic Seat Colors & Highlights (Available, Selected, Booked, Hover)
+     Update Dynamic Seat Colors & Highlights
      ------------------------------------------------------------------------- */
   useEffect(() => {
     const { seatsMap } = engineRef.current;
@@ -618,33 +711,28 @@ export const Cinema3DHall = ({
       const row = seatCode.charAt(0);
       const tier = getSeatTier(row);
 
-      // Distinct, tasteful velvet colors per category
       let mainColor = tier.baseHex;
       let emissiveColor = tier.emissiveHex;
       let emissiveIntensity = 0.22;
       let roughness = 0.65;
 
       if (isBooked) {
-        // Clearly visible as a seat, but distinctly occupied (Rich Wine / Dark Burgundy Velvet)
         mainColor = 0x581c3b;
         emissiveColor = 0x270719;
         emissiveIntensity = 0.15;
         roughness = 0.85;
       } else if (isSelected) {
-        // Radiant Glowing Emerald
         mainColor = 0x10b981;
         emissiveColor = 0x34d399;
         emissiveIntensity = 0.75;
         roughness = 0.35;
       } else if (isHovered) {
-        // Bright Sky Blue Hover
         mainColor = 0x38bdf8;
         emissiveColor = 0x0284c7;
         emissiveIntensity = 0.6;
         roughness = 0.4;
       }
 
-      // Apply to cushion meshes
       seatGroup.children.forEach((child) => {
         if (child.userData?.isSeatPart && child.material) {
           child.material.color.setHex(mainColor);
@@ -696,7 +784,6 @@ export const Cinema3DHall = ({
   };
 
   const handlePointerUp = (e) => {
-    // Avoid triggering toggle if user dragged the camera view
     const dx = Math.abs(e.clientX - engineRef.current.mouseDownPos.x);
     const dy = Math.abs(e.clientY - engineRef.current.mouseDownPos.y);
     if (dx > 6 || dy > 6) return;
@@ -766,9 +853,9 @@ export const Cinema3DHall = ({
     const col = parseInt(targetSeat.substring(1), 10);
     const pos = getSeatPosition(row, col);
 
-    // Camera at eye height in this exact chair, looking directly at center screen
+    // Camera at eye height in this chair, looking directly at center screen
     const eyePos = new THREE.Vector3(pos.x, pos.y + 0.65, pos.z + 0.05);
-    const screenCenter = new THREE.Vector3(0, 3.2, SCREEN_Z);
+    const screenCenter = new THREE.Vector3(0, 3.4, SCREEN_Z);
 
     transitionTo(eyePos, screenCenter, 'POV');
     updateHud(targetSeat);
@@ -802,6 +889,22 @@ export const Cinema3DHall = ({
       if (!selectedSeats.includes(available[0])) onToggleSeat(available[0]);
       handleSeatPov(available[0]);
     }
+  };
+
+  // Manual Zoom Step Controls (+ and -)
+  const handleZoom = (step) => {
+    const { camera, controls } = engineRef.current;
+    if (!camera || !controls) return;
+    const dir = new THREE.Vector3().subVectors(camera.position, controls.target);
+    const currentDist = dir.length();
+    const targetDist = THREE.MathUtils.clamp(
+      currentDist + step,
+      controls.minDistance,
+      controls.maxDistance
+    );
+    dir.setLength(targetDist);
+    camera.position.copy(controls.target).add(dir);
+    controls.update();
   };
 
   return (
@@ -902,6 +1005,20 @@ export const Cinema3DHall = ({
           </button>
         </div>
 
+        {/* Max Zoom Notification Banner */}
+        {isMaxZoom && (
+          <div className="absolute top-18 left-1/2 -translate-x-1/2 bg-slate-900/95 border border-emerald-500/70 text-emerald-300 px-4 py-2 rounded-2xl shadow-2xl backdrop-blur-md flex items-center gap-2.5 text-xs font-bold animate-pulse z-20">
+            <Maximize2 className="w-4 h-4 text-emerald-400" />
+            <span>Maximum Zoom-Out Limit • Full Cinema Hall in View</span>
+            <button
+              onClick={handleOverviewView}
+              className="ml-2 text-[10px] bg-emerald-600 hover:bg-emerald-500 text-white font-black px-2.5 py-1 rounded-xl transition-all cursor-pointer flex items-center gap-1"
+            >
+              <RefreshCw className="w-3 h-3" /> Reset View
+            </button>
+          </div>
+        )}
+
         {/* Bottom Left: Interactive Seat HUD Card (when hovering or in POV) */}
         {hudInfo && (
           <div className="absolute bottom-16 sm:bottom-4 left-4 bg-slate-900/95 border border-slate-700/90 rounded-2xl p-3.5 text-white backdrop-blur-md shadow-2xl max-w-[280px] z-10 animate-fade-in">
@@ -920,13 +1037,13 @@ export const Cinema3DHall = ({
             <div className="grid grid-cols-2 gap-2 pt-2 text-[11px]">
               <div>
                 <span className="text-slate-400 block text-[9px] uppercase font-bold">
-                  Screen Distance
+                  Distance to Screen
                 </span>
                 <span className="font-bold text-slate-200">{hudInfo.distMeters} meters</span>
               </div>
               <div>
                 <span className="text-slate-400 block text-[9px] uppercase font-bold">
-                  Viewing Angle
+                  Screen Viewing Angle
                 </span>
                 <span className="font-bold text-slate-200">{hudInfo.angle}° Optic FOV</span>
               </div>
@@ -946,14 +1063,14 @@ export const Cinema3DHall = ({
 
         {/* Bottom Right: First-Person POV Active Indicator */}
         {activePreset === 'POV' && (
-          <div className="absolute bottom-4 right-4 bg-emerald-950/90 border border-emerald-500/50 rounded-2xl px-4 py-2.5 text-white backdrop-blur-md shadow-2xl z-10 flex items-center gap-3">
+          <div className="absolute bottom-4 right-4 bg-emerald-950/95 border border-emerald-500/60 rounded-2xl px-4 py-2.5 text-white backdrop-blur-md shadow-2xl z-10 flex items-center gap-3">
             <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping" />
             <div>
               <span className="block text-xs font-black text-emerald-300">
-                First-Person View: Seat {currentPovSeat || selectedSeats[0] || 'D5'}
+                Facing Screen from Seat {currentPovSeat || selectedSeats[0] || 'D5'}
               </span>
               <span className="block text-[10px] text-slate-300">
-                Drag mouse or swipe to look around auditorium
+                Direct Sightline to CineLedger Main Stage Screen
               </span>
             </div>
             <button
@@ -965,13 +1082,31 @@ export const Cinema3DHall = ({
           </div>
         )}
 
+        {/* Interactive Zoom Controls (+ and -) at Bottom Right */}
+        <div className="absolute bottom-16 right-4 sm:bottom-4 sm:right-4 flex flex-col gap-1.5 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-700/80 backdrop-blur-md shadow-xl z-10">
+          <button
+            onClick={() => handleZoom(-1.5)}
+            className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-all cursor-pointer active:scale-90"
+            title="Zoom In"
+          >
+            <ZoomIn className="w-4 h-4 text-emerald-400" />
+          </button>
+          <button
+            onClick={() => handleZoom(1.5)}
+            className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800 transition-all cursor-pointer active:scale-90"
+            title="Zoom Out"
+          >
+            <ZoomOut className="w-4 h-4 text-slate-400" />
+          </button>
+        </div>
+
         {/* Bottom Navigation Hint Bar */}
         <div className="absolute bottom-2 left-1/2 -translate-x-1/2 hidden md:flex items-center gap-4 text-[10px] font-semibold text-slate-400 bg-slate-900/80 px-4 py-1.5 rounded-full border border-slate-800 backdrop-blur-xs z-10 pointer-events-none">
           <span>🖱️ Click seat to select</span>
           <span>•</span>
           <span>🔄 Drag to rotate view</span>
           <span>•</span>
-          <span>🔍 Scroll / pinch to zoom</span>
+          <span>🔍 Scroll / +/- buttons to zoom</span>
         </div>
       </div>
 
