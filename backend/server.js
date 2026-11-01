@@ -57,8 +57,19 @@ mongoose
     // Start scheduled box office aggregation cron job
     startAggregationJob();
 
-    app.listen(PORT, () => {
+    const server = app.listen(PORT, () => {
       console.log(`[CineLedger Backend Server] Running on http://localhost:${PORT}`);
+    });
+
+    server.on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.error(
+          `[CineLedger Server Error] Port ${PORT} is already in use by another process. Free port ${PORT} or configure a different PORT in .env`
+        );
+      } else {
+        console.error('[CineLedger Server Error]:', err);
+      }
+      process.exit(1);
     });
   })
   .catch((err) => {
