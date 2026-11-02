@@ -14,6 +14,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const aiChatRoutes = require('./routes/aiChatRoutes');
 const { startAggregationJob } = require('./jobs/aggregationJob');
 
+const { execSync } = require('child_process');
 const { errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -50,6 +51,57 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 5000;
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/cineledger';
 
+// Automatically reclaim stale orphan node processes holding the port on Windows
+function tryFreeStalePort(port) {
+  try {
+    if (process.platform === 'win32') {
+      const stdout = execSync(`netstat -ano | findstr :${port}`, {
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'ignore'],
+      });
+      const lines = stdout.trim().split('\n');
+      for (const line of lines) {
+        const parts = line.trim().split(/\s+/);
+        const pid = parseInt(parts[parts.length - 1], 10);
+        if (pid && !isNaN(pid) && pid !== process.pid) {
+          try {
+            process.kill(pid, 'SIGKILL');
+            console.log(`[CineLedger] Reclaimed stale process (PID ${pid}) holding port ${port}`);
+          } catch {}
+        }
+      }
+    }
+  } catch {}
+}
+
+function startListening(retryCount = 0) {
+  const server = app.listen(PORT, () => {
+    console.log(`[CineLedger Backend Server] Running on http://localhost:${PORT}`);
+  });
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      if (retryCount < 4) {
+        console.warn(`[CineLedger] Port ${PORT} busy (attempt ${retryCount + 1}/4). Reclaiming and retrying in 1s...`);
+        tryFreeStalePort(PORT);
+        setTimeout(() => {
+          try {
+            server.close();
+          } catch {}
+          startListening(retryCount + 1);
+        }, 1000);
+        return;
+      }
+      console.error(
+        `[CineLedger Server Error] Port ${PORT} is still in use after retries. Free port ${PORT} or configure a different PORT in .env`
+      );
+    } else {
+      console.error('[CineLedger Server Error]:', err);
+    }
+    process.exit(1);
+  });
+}
+
 mongoose
   .connect(MONGODB_URI)
   .then(() => {
@@ -57,20 +109,8 @@ mongoose
     // Start scheduled box office aggregation cron job
     startAggregationJob();
 
-    const server = app.listen(PORT, () => {
-      console.log(`[CineLedger Backend Server] Running on http://localhost:${PORT}`);
-    });
-
-    server.on('error', (err) => {
-      if (err.code === 'EADDRINUSE') {
-        console.error(
-          `[CineLedger Server Error] Port ${PORT} is already in use by another process. Free port ${PORT} or configure a different PORT in .env`
-        );
-      } else {
-        console.error('[CineLedger Server Error]:', err);
-      }
-      process.exit(1);
-    });
+    // Start server with port-busy self-healing and auto-retry
+    startListening();
   })
   .catch((err) => {
     console.error('[Database Connection Error]:', err);
