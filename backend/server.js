@@ -65,11 +65,17 @@ function tryFreeStalePort(port) {
         const pid = parseInt(parts[parts.length - 1], 10);
         if (pid && !isNaN(pid) && pid !== process.pid) {
           try {
-            process.kill(pid, 'SIGKILL');
+            execSync(`taskkill /F /PID ${pid}`, { stdio: 'ignore' });
             console.log(`[CineLedger] Reclaimed stale process (PID ${pid}) holding port ${port}`);
-          } catch {}
+          } catch {
+            try {
+              process.kill(pid);
+            } catch {}
+          }
         }
       }
+    } else {
+      execSync(`fuser -k ${port}/tcp`, { stdio: 'ignore' });
     }
   } catch {}
 }
@@ -102,18 +108,22 @@ function startListening(retryCount = 0) {
   });
 }
 
-mongoose
-  .connect(MONGODB_URI)
-  .then(() => {
-    console.log(`[Database] Connected to MongoDB at ${MONGODB_URI}`);
-    // Start scheduled box office aggregation cron job
-    startAggregationJob();
+if (require.main === module) {
+  mongoose
+    .connect(MONGODB_URI)
+    .then(() => {
+      console.log(`[Database] Connected to MongoDB at ${MONGODB_URI}`);
+      // Start scheduled box office aggregation cron job
+      startAggregationJob();
 
-    // Start server with port-busy self-healing and auto-retry
-    startListening();
-  })
-  .catch((err) => {
-    console.error('[Database Connection Error]:', err);
-    process.exit(1);
-  });
+      // Start server with port-busy self-healing and auto-retry
+      startListening();
+    })
+    .catch((err) => {
+      console.error('[Database Connection Error]:', err);
+      process.exit(1);
+    });
+}
+
+module.exports = { app, startListening };
 

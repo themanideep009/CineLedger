@@ -38,8 +38,9 @@ const getSeatTier = (row) => {
       name: 'VIP Recliner Suite',
       color: '#f59e0b',
       baseHex: 0xd97706, // Warm Cognac / Amber Velvet
-      emissiveHex: 0x451a03,
-      trimHex: 0xfde68a,
+      emissiveHex: 0x78350f,
+      emissiveIntensity: 0.32,
+      trimHex: 0xfbbf24,
       priceMultiplier: 1.4,
     };
   }
@@ -48,8 +49,9 @@ const getSeatTier = (row) => {
       name: 'Prime IMAX Sweetspot',
       color: '#10b981',
       baseHex: 0x059669, // Rich Emerald / Jade Velvet
-      emissiveHex: 0x022c22,
-      trimHex: 0x6ee7b7,
+      emissiveHex: 0x064e3b,
+      emissiveIntensity: 0.32,
+      trimHex: 0x34d399,
       priceMultiplier: 1.15,
     };
   }
@@ -57,8 +59,9 @@ const getSeatTier = (row) => {
     name: 'Standard Executive',
     color: '#38bdf8',
     baseHex: 0x2563eb, // Royal Sapphire / Indigo Velvet
-    emissiveHex: 0x0f295c,
-    trimHex: 0x93c5fd,
+    emissiveHex: 0x1e3a8a,
+    emissiveIntensity: 0.32,
+    trimHex: 0x60a5fa,
     priceMultiplier: 1.0,
   };
 };
@@ -162,6 +165,39 @@ export const Cinema3DHall = ({
   };
 
   /* -------------------------------------------------------------------------
+     Generate Crisp 3D Seat Code Badge Sprite (e.g. "A1", "D5", "H10")
+     ------------------------------------------------------------------------- */
+  const createSeatNumberSprite = (seatCode, trimColor) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 72;
+    canvas.height = 40;
+    const ctx = canvas.getContext('2d');
+
+    // Rounded pill background
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.roundRect(3, 3, 66, 34, 10);
+    ctx.fill();
+
+    ctx.strokeStyle = trimColor || '#10b981';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // High contrast seat code
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 22px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(seatCode, 36, 20);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.set(0.26, 0.14, 1);
+    return sprite;
+  };
+
+  /* -------------------------------------------------------------------------
      Generate 3D Floating Screen Header Sign ("MAIN CINEMA SCREEN")
      ------------------------------------------------------------------------- */
   const createScreenHeaderSprite = () => {
@@ -205,8 +241,8 @@ export const Cinema3DHall = ({
      ------------------------------------------------------------------------- */
   const createScreenCanvasTexture = useCallback((title) => {
     const canvas = document.createElement('canvas');
-    canvas.width = 1920;
-    canvas.height = 800;
+    canvas.width = 2048;
+    canvas.height = 900;
     const ctx = canvas.getContext('2d');
 
     const texture = new THREE.CanvasTexture(canvas);
@@ -222,95 +258,147 @@ export const Cinema3DHall = ({
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+      // Acoustic micro-perforations subtle grid pattern
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
+      for (let px = 40; px < canvas.width - 40; px += 24) {
+        for (let py = 40; py < canvas.height - 40; py += 24) {
+          ctx.fillRect(px, py, 2, 2);
+        }
+      }
+
       // 2. Glowing outer frame (Neon Emerald & Cyan)
       ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 12;
+      ctx.lineWidth = 14;
       ctx.strokeRect(20, 20, canvas.width - 40, canvas.height - 40);
 
       // Inner accent frame
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(34, 34, canvas.width - 68, canvas.height - 68);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(36, 36, canvas.width - 72, canvas.height - 72);
 
       // 3. Central Ambient Radial Glow behind the Logo
       const radialGlow = ctx.createRadialGradient(
         canvas.width / 2,
-        220,
-        20,
+        240,
+        30,
         canvas.width / 2,
-        220,
-        380
+        240,
+        460
       );
-      radialGlow.addColorStop(0, 'rgba(16, 185, 129, 0.32)');
-      radialGlow.addColorStop(0.6, 'rgba(6, 78, 59, 0.14)');
+      radialGlow.addColorStop(0, 'rgba(16, 185, 129, 0.42)');
+      radialGlow.addColorStop(0.5, 'rgba(6, 78, 59, 0.18)');
       radialGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = radialGlow;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // 4. Draw Official CineLedger Logo Image
+      // 4. Logo Backdrop Glass Pill
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      const pillW = 620;
+      const pillH = 170;
+      const pillX = canvas.width / 2 - pillW / 2;
+      const pillY = 65;
+      ctx.beginPath();
+      ctx.roundRect(pillX, pillY, pillW, pillH, 28);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.6)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // 5. Draw Official CineLedger Logo Image or Stylized Vector Emblem
       if (logoImg && logoImg.complete && logoImg.naturalWidth > 0) {
         const logoAspect = logoImg.naturalWidth / logoImg.naturalHeight;
-        const targetH = 135;
+        const targetH = 120;
         const targetW = targetH * logoAspect;
         const logoX = canvas.width / 2 - targetW / 2;
-        const logoY = 85;
+        const logoY = 90;
 
         ctx.save();
         ctx.shadowColor = '#10b981';
-        ctx.shadowBlur = 32;
+        ctx.shadowBlur = 36;
         ctx.drawImage(logoImg, logoX, logoY, targetW, targetH);
+        ctx.restore();
+      } else {
+        // Fallback Stylized Golden Cinema Emblem
+        ctx.save();
+        ctx.shadowColor = '#10b981';
+        ctx.shadowBlur = 28;
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(canvas.width / 2 - 130, 150, 36, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 38px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('CL', canvas.width / 2 - 130, 150);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 52px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('CINE', canvas.width / 2 - 75, 140);
+        ctx.fillStyle = '#10b981';
+        ctx.fillText('LEDGER', canvas.width / 2 + 55, 140);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 16px sans-serif';
+        ctx.fillText('SINCE 2026 • TICKETING & BOX OFFICE', canvas.width / 2 - 75, 172);
         ctx.restore();
       }
 
-      // 5. Official CineLedger Screen Typography
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '900 62px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.letterSpacing = '3px';
-      ctx.fillText('CINELEDGER', canvas.width / 2, 280);
-
-      // Sub-line
+      // 6. Subtitle & Quality Spec
       ctx.fillStyle = '#34d399';
-      ctx.font = 'bold 24px sans-serif';
+      ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center';
       ctx.letterSpacing = '5px';
-      ctx.fillText('IMMERSIVE 4K LASER SCREEN • DOLBY ATMOS 7.1.4', canvas.width / 2, 325);
+      ctx.fillText('IMMERSIVE 4K LASER IMAX SCREEN • DOLBY ATMOS 7.1.4', canvas.width / 2, 290);
 
-      // 6. Movie Title Feature Banner Box
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-      const bannerW = 1040;
-      const bannerH = 95;
+      // 7. Movie Title Feature Banner Box
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
+      const bannerW = 1200;
+      const bannerH = 110;
       const bannerX = (canvas.width - bannerW) / 2;
-      const bannerY = 370;
+      const bannerY = 350;
       ctx.fillRect(bannerX, bannerY, bannerW, bannerH);
 
       ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 4;
       ctx.strokeRect(bannerX, bannerY, bannerW, bannerH);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.font = '800 44px sans-serif';
-      ctx.fillText((title || 'PREMIERE SHOW').toUpperCase(), canvas.width / 2, 434);
-
-      // 7. Arrow Indicators ("ALL EYES HERE • MAIN SCREEN")
       ctx.fillStyle = '#38bdf8';
-      ctx.font = 'bold 26px sans-serif';
+      ctx.font = 'bold 20px sans-serif';
       ctx.letterSpacing = '3px';
-      ctx.fillText('◀ ◀ ◀   MAIN CINEMA STAGE SCREEN (ALL EYES HERE)   ▶ ▶ ▶', canvas.width / 2, 530);
+      ctx.fillText('NOW SCREENING', canvas.width / 2, bannerY + 32);
 
-      // 8. Animated-style Dolby Audio Visualizer wavebars at bottom
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 50px sans-serif';
+      ctx.letterSpacing = '1px';
+      ctx.fillText((title || 'PREMIERE SHOW').toUpperCase(), canvas.width / 2, bannerY + 84);
+
+      // 8. Arrow Indicators ("ALL EYES HERE • MAIN SCREEN")
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.letterSpacing = '4px';
+      ctx.fillText('◀ ◀ ◀   MAIN CINEMA STAGE SCREEN (DIRECT SIGHTLINE)   ▶ ▶ ▶', canvas.width / 2, 530);
+
+      // 9. Interactive Sightline confirmation label
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 22px sans-serif';
+      ctx.letterSpacing = '2px';
+      ctx.fillText('OPTIMIZED FOV SIGHTLINE • CERTIFIED PREMIUM THEATRE', canvas.width / 2, 590);
+
+      // 10. Animated-style Dolby Audio Visualizer wavebars at bottom
       ctx.fillStyle = '#10b981';
-      const bars = 36;
-      const barW = 14;
+      const bars = 48;
+      const barW = 16;
       const startX = canvas.width / 2 - (bars * (barW + 8)) / 2;
       for (let i = 0; i < bars; i++) {
-        const h = 18 + Math.sin(i * 0.35) * 44 + (i % 4) * 8;
-        ctx.fillRect(startX + i * (barW + 8), 660 - h / 2, barW, h);
+        const h = 22 + Math.sin(i * 0.28) * 55 + (i % 4) * 12;
+        ctx.fillRect(startX + i * (barW + 8), 740 - h / 2, barW, h);
       }
 
       texture.needsUpdate = true;
     };
 
-    // Initial render without image
+    // Initial render
     renderScreenContent();
 
     // Load actual /logo.png
@@ -333,17 +421,17 @@ export const Cinema3DHall = ({
     const width = containerRef.current.clientWidth;
     const height = containerRef.current.clientHeight || 560;
 
-    // 1. Scene with pleasant cinematic dark background (not pitch black)
+    // 1. Scene with pleasant cinematic dark background
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0a101d);
-    // Large distance fog so auditorium NEVER disappears on zoom out
-    scene.fog = new THREE.Fog(0x0a101d, 35, 120);
+    // Distance fog so auditorium NEVER disappears on zoom out
+    scene.fog = new THREE.Fog(0x0a101d, 50, 200);
 
     // 2. Camera with large far clipping plane
-    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 250);
+    const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 1000);
     camera.position.set(0, 6.8, 14.2);
 
-    // 3. Renderer
+    // 3. Renderer with balanced tone mapping
     const renderer = new THREE.WebGLRenderer({
       canvas: canvasRef.current,
       antialias: true,
@@ -351,10 +439,9 @@ export const Cinema3DHall = ({
     });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = false; // Disable box self-shadow acne on seats
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.15;
 
     // 4. OrbitControls with fixed maxDistance so auditorium never clips or disappears
     const controls = new OrbitControls(camera, canvasRef.current);
@@ -363,7 +450,7 @@ export const Cinema3DHall = ({
     controls.target.set(0, 1.4, 2.5);
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
     controls.minDistance = 2.0;
-    controls.maxDistance = 16.5; // Strictly clamped so auditorium remains fully in frame!
+    controls.maxDistance = 17.5; // Strictly clamped so auditorium remains fully in frame!
 
     // Store in ref
     const engine = engineRef.current;
@@ -373,38 +460,54 @@ export const Cinema3DHall = ({
     engine.controls = controls;
 
     // 5. Balanced Cinematic Lighting Setup
-    const ambientLight = new THREE.AmbientLight(0x475569, 1.6);
+    // Soft overall ambient light (ensures seats never appear pitch black)
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
     scene.add(ambientLight);
 
-    const hemiLight = new THREE.HemisphereLight(0x94a3b8, 0x1e293b, 1.0);
+    // Hemisphere light for natural sky/floor balance
+    const hemiLight = new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.85);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xf1f5f9, 1.1);
-    keyLight.position.set(0, 11, 10);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.width = 1024;
-    keyLight.shadow.mapSize.height = 1024;
-    scene.add(keyLight);
+    // Audience fill light: placed behind overview camera angle to illuminate seat backs & headrests
+    const audienceFillLight = new THREE.DirectionalLight(0xffffff, 0.85);
+    audienceFillLight.position.set(0, 8.5, 16.5);
+    audienceFillLight.target.position.set(0, 1.5, 5.0);
+    scene.add(audienceFillLight);
+    scene.add(audienceFillLight.target);
 
-    const frontFillLight = new THREE.DirectionalLight(0x6ee7b7, 0.5);
-    frontFillLight.position.set(0, 4.5, -2.0);
+    // Overhead auditorium key light
+    const overheadLight = new THREE.DirectionalLight(0xf8fafc, 0.7);
+    overheadLight.position.set(0, 12, 6);
+    overheadLight.target.position.set(0, 0, 5);
+    scene.add(overheadLight);
+    scene.add(overheadLight.target);
+
+    // Front fill light from screen towards audience
+    const frontFillLight = new THREE.DirectionalLight(0xa7f3d0, 0.5);
+    frontFillLight.position.set(0, 4.5, -3.0);
+    frontFillLight.target.position.set(0, 1.5, 6.0);
     scene.add(frontFillLight);
+    scene.add(frontFillLight.target);
 
-    const projectorLight = new THREE.SpotLight(0xa7f3d0, 2.2);
-    projectorLight.position.set(0, 3.2, SCREEN_Z + 0.2);
+    // Screen projector beam
+    const projectorLight = new THREE.SpotLight(0xa7f3d0, 1.6);
+    projectorLight.position.set(0, 3.4, SCREEN_Z + 0.5);
     projectorLight.target.position.set(0, 1.5, 6.0);
-    projectorLight.angle = Math.PI / 2.8;
+    projectorLight.angle = Math.PI / 3.0;
     projectorLight.penumbra = 0.85;
     scene.add(projectorLight);
     scene.add(projectorLight.target);
 
-    const stageLight = new THREE.PointLight(0xf59e0b, 1.2, 14);
-    stageLight.position.set(0, 0.4, SCREEN_Z + 1.2);
-    scene.add(stageLight);
+    // Ceiling warm spotlight clusters above tiers
+    [2.5, 6.0, 9.5].forEach((zVal) => {
+      const downlight = new THREE.PointLight(0xfef08a, 0.55, 9.5);
+      downlight.position.set(0, 5.5, zVal);
+      scene.add(downlight);
+    });
 
     // Subtle side sconces on walls
     [-8.5, 8.5].forEach((xVal) => {
-      [0, 5, 10].forEach((zVal) => {
+      [1, 5, 9].forEach((zVal) => {
         const sconce = new THREE.PointLight(0x10b981, 0.65, 7.0);
         sconce.position.set(xVal, 2.5, zVal);
         scene.add(sconce);
@@ -414,14 +517,13 @@ export const Cinema3DHall = ({
     // 6. Auditorium Architecture (Floor, Stadium Tiers, Walls, Stage)
     const floorGeo = new THREE.PlaneGeometry(24, 32);
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
+      color: 0x0b1120,
       roughness: 0.85,
       metalness: 0.1,
     });
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.position.set(0, -0.05, 5);
-    floorMesh.receiveShadow = true;
     scene.add(floorMesh);
 
     // Stadium Tier Steps
@@ -432,13 +534,12 @@ export const Cinema3DHall = ({
 
       const tierGeo = new THREE.BoxGeometry(tierWidth, tierHeight, tierDepth);
       const tierMat = new THREE.MeshStandardMaterial({
-        color: 0x131d2e,
+        color: 0x111c2e,
         roughness: 0.8,
         metalness: 0.15,
       });
       const tierMesh = new THREE.Mesh(tierGeo, tierMat);
       tierMesh.position.set(0, tierHeight / 2 - 0.05, 2.0 + rIdx * ROW_SPACING);
-      tierMesh.receiveShadow = true;
       scene.add(tierMesh);
 
       // Step safety LED strip
@@ -450,11 +551,11 @@ export const Cinema3DHall = ({
 
       // Row Letter Floating Badges at Aisle Ends (Left & Right)
       const leftBadge = createRowBadgeSprite(row);
-      leftBadge.position.set(-5.6, tierHeight + 0.45, 2.0 + rIdx * ROW_SPACING);
+      leftBadge.position.set(-5.6, tierHeight + 0.5, 2.0 + rIdx * ROW_SPACING);
       scene.add(leftBadge);
 
       const rightBadge = createRowBadgeSprite(row);
-      rightBadge.position.set(5.6, tierHeight + 0.45, 2.0 + rIdx * ROW_SPACING);
+      rightBadge.position.set(5.6, tierHeight + 0.5, 2.0 + rIdx * ROW_SPACING);
       scene.add(rightBadge);
     });
 
@@ -467,7 +568,6 @@ export const Cinema3DHall = ({
     });
     const stageMesh = new THREE.Mesh(stageGeo, stageMat);
     stageMesh.position.set(0, 0.22, SCREEN_Z + 1.2);
-    stageMesh.receiveShadow = true;
     scene.add(stageMesh);
 
     // Side Acoustic Walls
@@ -485,22 +585,29 @@ export const Cinema3DHall = ({
 
     // Floating 3D Screen Sign ("MAIN CINEMA SCREEN")
     const headerSign = createScreenHeaderSprite();
-    headerSign.position.set(0, 6.3, SCREEN_Z + 0.3);
+    headerSign.position.set(0, 6.4, SCREEN_Z + 0.2);
     scene.add(headerSign);
 
-    // 7. Curved Cinema Screen (IMAX Curve)
+    // 7. Curved Cinema Screen (IMAX Concave Curve)
     const curveRadius = SCREEN_CURVE_RADIUS;
     const curveAngle = SCREEN_WIDTH / curveRadius;
     const screenGeo = new THREE.CylinderGeometry(
       curveRadius,
       curveRadius,
       SCREEN_HEIGHT,
-      48,
+      64,
       1,
       true,
-      -curveAngle / 2 + Math.PI / 2,
+      Math.PI - curveAngle / 2,
       curveAngle
     );
+
+    // Invert U mapping so texture reads naturally left-to-right from audience
+    const uvs = screenGeo.attributes.uv;
+    for (let i = 0; i < uvs.count; i++) {
+      uvs.setX(i, 1 - uvs.getX(i));
+    }
+    uvs.needsUpdate = true;
 
     // Screen Material with CineLedger Official Logo Texture
     const screenTex = createScreenCanvasTexture(movieTitle);
@@ -508,34 +615,34 @@ export const Cinema3DHall = ({
       map: screenTex,
       emissive: 0xffffff,
       emissiveMap: screenTex,
-      emissiveIntensity: 0.5,
-      roughness: 0.3,
-      metalness: 0.1,
+      emissiveIntensity: 0.92,
+      roughness: 0.2,
+      metalness: 0.05,
       side: THREE.DoubleSide,
     });
 
     const screenMesh = new THREE.Mesh(screenGeo, screenMat);
-    screenMesh.position.set(0, 3.4, SCREEN_Z - curveRadius + 1.2);
+    screenMesh.position.set(0, 3.4, SCREEN_Z + curveRadius);
     screenMesh.castShadow = false;
     scene.add(screenMesh);
     engine.screenMesh = screenMesh;
 
-    // Curved Screen Bezel (Outer glowing frame)
+    // Curved Screen Bezel (Outer sleek metallic frame)
     const bezelGeo = new THREE.CylinderGeometry(
       curveRadius + 0.04,
       curveRadius + 0.04,
-      SCREEN_HEIGHT + 0.28,
-      48,
+      SCREEN_HEIGHT + 0.3,
+      64,
       1,
       true,
-      -curveAngle / 2 + Math.PI / 2,
-      curveAngle
+      Math.PI - curveAngle / 2 - 0.015,
+      curveAngle + 0.03
     );
     const bezelMat = new THREE.MeshStandardMaterial({
       color: 0x020617,
-      roughness: 0.8,
-      metalness: 0.5,
-      side: THREE.BackSide,
+      roughness: 0.7,
+      metalness: 0.6,
+      side: THREE.DoubleSide,
     });
     const bezelMesh = new THREE.Mesh(bezelGeo, bezelMat);
     bezelMesh.position.copy(screenMesh.position);
@@ -576,16 +683,14 @@ export const Cinema3DHall = ({
         const seatVelvetMat = new THREE.MeshStandardMaterial({
           color: tier.baseHex,
           emissive: tier.emissiveHex,
-          emissiveIntensity: 0.2,
-          roughness: 0.65,
+          emissiveIntensity: tier.emissiveIntensity || 0.32,
+          roughness: 0.55,
           metalness: 0.1,
         });
 
         // Cushion
         const cushion = new THREE.Mesh(cushionGeo, seatVelvetMat);
         cushion.position.set(0, 0.18, 0);
-        cushion.castShadow = true;
-        cushion.receiveShadow = true;
         cushion.userData = { isSeatPart: true, seatCode };
         seatGroup.add(cushion);
 
@@ -593,7 +698,6 @@ export const Cinema3DHall = ({
         const backrest = new THREE.Mesh(backGeo, seatVelvetMat);
         backrest.position.set(0, 0.44, -SEAT_DEPTH / 2 + 0.05);
         backrest.rotation.x = -0.12;
-        backrest.castShadow = true;
         backrest.userData = { isSeatPart: true, seatCode };
         seatGroup.add(backrest);
 
@@ -623,6 +727,11 @@ export const Cinema3DHall = ({
         const trim = new THREE.Mesh(trimGeo, trimMat);
         trim.position.set(0, 0.78, -SEAT_DEPTH / 2 + 0.14);
         seatGroup.add(trim);
+
+        // Crisp 3D Seat Code Badge on Chair Headrest (visible in overview mode)
+        const numBadge = createSeatNumberSprite(seatCode, tier.color);
+        numBadge.position.set(0, 0.7, -SEAT_DEPTH / 2 + 0.16);
+        seatGroup.add(numBadge);
 
         scene.add(seatGroup);
         seatsMap.set(seatCode, seatGroup);
@@ -713,24 +822,24 @@ export const Cinema3DHall = ({
 
       let mainColor = tier.baseHex;
       let emissiveColor = tier.emissiveHex;
-      let emissiveIntensity = 0.22;
-      let roughness = 0.65;
+      let emissiveIntensity = tier.emissiveIntensity || 0.32;
+      let roughness = 0.55;
 
       if (isBooked) {
-        mainColor = 0x581c3b;
+        mainColor = 0x4c0519; // Deep Wine Velvet
         emissiveColor = 0x270719;
-        emissiveIntensity = 0.15;
-        roughness = 0.85;
+        emissiveIntensity = 0.2;
+        roughness = 0.7;
       } else if (isSelected) {
-        mainColor = 0x10b981;
+        mainColor = 0x10b981; // Vivid Emerald
         emissiveColor = 0x34d399;
+        emissiveIntensity = 0.85;
+        roughness = 0.3;
+      } else if (isHovered) {
+        mainColor = 0x0284c7; // Vibrant Ocean Cyan
+        emissiveColor = 0x38bdf8;
         emissiveIntensity = 0.75;
         roughness = 0.35;
-      } else if (isHovered) {
-        mainColor = 0x38bdf8;
-        emissiveColor = 0x0284c7;
-        emissiveIntensity = 0.6;
-        roughness = 0.4;
       }
 
       seatGroup.children.forEach((child) => {
@@ -806,6 +915,9 @@ export const Cinema3DHall = ({
     if (seatHit) {
       const seatCode = seatHit.object.userData.seatCode;
       if (!bookedSeats.includes(seatCode)) {
+        if (!selectedSeats.includes(seatCode) && selectedSeats.length >= 10) {
+          return;
+        }
         onToggleSeat(seatCode);
         updateHud(seatCode);
       }

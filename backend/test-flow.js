@@ -1,4 +1,6 @@
 const http = require('http');
+const mongoose = require('mongoose');
+const { app } = require('./server');
 
 const request = (method, path, body = null, token = null) => {
   return new Promise((resolve, reject) => {
@@ -41,7 +43,22 @@ const runTests = async () => {
   console.log('  CineLedger End-to-End Verification Test Suite');
   console.log('========================================================\n');
 
+  let temporaryServer = null;
+
   try {
+    // Check if live server is already reachable on port 5000
+    try {
+      await request('GET', '/api/health');
+    } catch {
+      console.log('[Test Suite] Port 5000 offline, starting automated test server...');
+      if (mongoose.connection.readyState !== 1) {
+        await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/cineledger');
+      }
+      await new Promise((resolve) => {
+        temporaryServer = app.listen(5000, resolve);
+      });
+      console.log('[Test Suite] Test server active on http://localhost:5000\n');
+    }
     // 1. Health Check
     const health = await request('GET', '/api/health');
     console.log('1. Health Check:', health.status === 200 ? '✅ PASSED' : '❌ FAILED');
@@ -83,13 +100,18 @@ const runTests = async () => {
     const targetShow = showsRes.data[0];
     console.log(`6. Fetch Active Shows: Found ${showsRes.data.length} shows. Selected Show ID: ${targetShow._id}`);
 
-    // 7. Test Atomic Seat Booking (Customer books seats G1 & G2)
+    // Dynamically select 2 unbooked seats so test suite can run repeatedly
+    const candidateSeats = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'D1', 'D2', 'E1', 'E2', 'F1', 'F2', 'G1', 'G2', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'];
+    const available = candidateSeats.filter((s) => !targetShow.bookedSeats?.includes(s));
+    const testSeats = available.length >= 2 ? [available[0], available[1]] : [`H${Math.floor(Math.random() * 8) + 1}`, `H${Math.floor(Math.random() * 8) + 2}`];
+
+    // 7. Test Atomic Seat Booking (Customer books available seats)
     const bookingRes = await request(
       'POST',
       '/api/bookings',
       {
         showId: targetShow._id,
-        seatIds: ['G1', 'G2'],
+        seatIds: testSeats,
         source: 'online',
       },
       custToken
@@ -98,13 +120,13 @@ const runTests = async () => {
     const createdTicketId = bookingRes.data.ticket.ticketId;
     console.log(`   Issued Ticket ID: ${createdTicketId}`);
 
-    // 8. Test Double-Booking Concurrency Lock (Attempt to book G1 & G2 again)
+    // 8. Test Double-Booking Concurrency Lock (Attempt to book the exact same seats again)
     const doubleBookingRes = await request(
       'POST',
       '/api/bookings',
       {
         showId: targetShow._id,
-        seatIds: ['G1', 'G2'],
+        seatIds: testSeats,
         source: 'counter',
       },
       theatreToken
@@ -168,6 +190,11 @@ const runTests = async () => {
     console.log('========================================================\n');
   } catch (err) {
     console.error('Test Suite Exception:', err);
+  } finally {
+    if (temporaryServer) {
+      await new Promise((resolve) => temporaryServer.close(resolve));
+      await mongoose.disconnect();
+    }
   }
 };
 
