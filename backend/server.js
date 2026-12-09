@@ -12,6 +12,7 @@ const ticketRoutes = require('./routes/ticketRoutes');
 const collectionRoutes = require('./routes/collectionRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const aiChatRoutes = require('./routes/aiChatRoutes');
+const paymentRoutes = require('./routes/paymentRoutes');
 const { startAggregationJob } = require('./jobs/aggregationJob');
 
 const { execSync } = require('child_process');
@@ -33,6 +34,7 @@ app.use('/api/tickets', ticketRoutes);
 app.use('/api/collections', collectionRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/ai-chat', aiChatRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // Health Check
 app.get('/api/health', (req, res) => {

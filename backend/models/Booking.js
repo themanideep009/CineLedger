@@ -23,19 +23,52 @@ const bookingSchema = new mongoose.Schema(
       type: [String],
       required: true,
     },
+    baseAmount: {
+      type: Number,
+      default: 0,
+    },
+    convenienceFee: {
+      type: Number,
+      default: 0,
+    },
+    gstAmount: {
+      type: Number,
+      default: 0,
+    },
+    discountAmount: {
+      type: Number,
+      default: 0,
+    },
+    promoCode: {
+      type: String,
+      default: '',
+    },
     totalAmount: {
       type: Number,
       required: true,
     },
     paymentMethod: {
       type: String,
-      enum: ['CARD', 'UPI', 'CASH', 'MOCK_ONLINE'],
+      enum: ['CARD', 'UPI', 'NETBANKING', 'WALLET', 'CASH', 'MOCK_ONLINE'],
       default: 'MOCK_ONLINE',
     },
     paymentStatus: {
       type: String,
-      enum: ['PENDING', 'COMPLETED', 'FAILED'],
+      enum: ['PENDING', 'COMPLETED', 'FAILED', 'REFUNDED'],
       default: 'COMPLETED',
+    },
+    paymentTransactionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'PaymentTransaction',
+      default: null,
+    },
+    orderId: {
+      type: String,
+      default: '',
+    },
+    paymentId: {
+      type: String,
+      default: '',
     },
     source: {
       type: String,
@@ -47,6 +80,14 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       enum: ['CONFIRMED', 'CANCELLED'],
       default: 'CONFIRMED',
+    },
+    refundAmount: {
+      type: Number,
+      default: 0,
+    },
+    cancelledAt: {
+      type: Date,
+      default: null,
     },
   },
   { timestamps: true }

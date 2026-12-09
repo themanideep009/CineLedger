@@ -17,6 +17,10 @@ const ticketSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    hmacSignature: {
+      type: String,
+      default: '',
+    },
     status: {
       type: String,
       enum: ['ISSUED', 'USED', 'EXPIRED', 'CANCELLED'],

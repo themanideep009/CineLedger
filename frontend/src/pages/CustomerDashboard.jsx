@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, MapPin, Clock, ChevronDown, Building2, Sparkles, Mic, Trophy, Star, ShieldCheck, Play, Zap } from 'lucide-react';
+import { Search, MapPin, Clock, ChevronDown, Building2, Sparkles, Mic, Trophy, Star, ShieldCheck, Play, Zap, Heart } from 'lucide-react';
 import { useCity } from '../context/CityContext';
 import { useAuth } from '../context/AuthContext';
 import { FeaturedPromoCarousel } from '../components/FeaturedPromoCarousel';
@@ -89,14 +89,76 @@ export const CustomerDashboard = () => {
     return matchesSearch && matchesViewMode && matchesGenre;
   });
 
+  // Dynamic showtime date options (All + Today + Next 5 days)
+  const dateOptions = useMemo(() => {
+    const opts = [{ id: 'ALL', label: 'All Shows', dateStr: 'Upcoming', isoDate: null }];
+    const base = new Date();
+    for (let i = 0; i < 6; i++) {
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
+      const isoDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const label =
+        i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short' });
+      const dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+      opts.push({ id: i === 0 ? 'TODAY' : i === 1 ? 'TOMORROW' : `DAY_${i}`, label, dateStr, isoDate });
+    }
+    return opts;
+  }, []);
+
+  const [selectedDate, setSelectedDate] = useState('ALL');
+
+  const filteredShows = useMemo(() => {
+    if (selectedDate === 'ALL') return shows;
+    const chosen = dateOptions.find((d) => d.id === selectedDate);
+    if (!chosen || !chosen.isoDate) return shows;
+    return shows.filter((s) => {
+      if (!s.showTime) return false;
+      const sd = new Date(s.showTime);
+      const sIso = `${sd.getFullYear()}-${String(sd.getMonth() + 1).padStart(2, '0')}-${String(sd.getDate()).padStart(2, '0')}`;
+      return sIso === chosen.isoDate;
+    });
+  }, [shows, selectedDate, dateOptions]);
+
   const getShowsForMovie = (movieId) => {
-    return shows.filter((s) => s.movieId?._id === movieId || s.movieId === movieId);
+    return filteredShows.filter((s) => s.movieId?._id === movieId || s.movieId === movieId);
+  };
+
+  // Wishlist state synced with localStorage
+  const [wishlistIds, setWishlistIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem('cineledger_wishlist');
+      if (saved) return JSON.parse(saved).map((item) => item.id);
+    } catch {}
+    return [];
+  });
+
+  const toggleWishlist = (movie) => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('cineledger_wishlist') || '[]');
+      const exists = saved.some((w) => w.id === movie._id || w.title === movie.title);
+      let next;
+      if (exists) {
+        next = saved.filter((w) => w.id !== movie._id && w.title !== movie.title);
+      } else {
+        next = [
+          ...saved,
+          {
+            id: movie._id,
+            title: movie.title,
+            genre: `${movie.genre} • ${movie.language}`,
+            poster: movie.posterUrl || '/posters/kalki.jpg',
+          },
+        ];
+      }
+      localStorage.setItem('cineledger_wishlist', JSON.stringify(next));
+      setWishlistIds(next.map((item) => item.id));
+    } catch {}
   };
 
   // Group shows by Theatre for "By Theatre" view
   const showsByTheatre = useMemo(() => {
     const map = {};
-    shows.forEach((show) => {
+    filteredShows.forEach((show) => {
       const theatreName = show.theatreId?.name || 'Local Multiplex';
       const theatreId = show.theatreId?._id || theatreName;
       if (!map[theatreId]) {
@@ -112,15 +174,13 @@ export const CustomerDashboard = () => {
       map[theatreId].shows.push(show);
     });
     return Object.values(map);
-  }, [shows, selectedCity]);
+  }, [filteredShows, selectedCity]);
 
   const handleTabChange = (mode) => {
     setViewMode(mode);
     setSearchParams({ category: mode });
     setActiveGenre('ALL');
   };
-
-  const [selectedDate, setSelectedDate] = useState('TODAY');
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 space-y-8">
@@ -348,14 +408,7 @@ export const CustomerDashboard = () => {
             <span>Show Date:</span>
           </div>
 
-          {[
-            { id: 'TODAY', label: 'Today', dateStr: '15 Sep' },
-            { id: 'TOMORROW', label: 'Tomorrow', dateStr: '16 Sep' },
-            { id: 'THU', label: 'Thu', dateStr: '17 Sep' },
-            { id: 'FRI', label: 'Fri', dateStr: '18 Sep' },
-            { id: 'SAT', label: 'Sat', dateStr: '19 Sep' },
-            { id: 'SUN', label: 'Sun', dateStr: '20 Sep' },
-          ].map((item) => {
+          {dateOptions.map((item) => {
             const isSelected = selectedDate === item.id;
             return (
               <button
@@ -578,6 +631,15 @@ export const CustomerDashboard = () => {
                       <div className="absolute top-3 left-3 px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[10px] font-black uppercase shadow-md flex items-center gap-1">
                         <Star className="w-3 h-3 fill-white" /> 9.5 Rating
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={() => toggleWishlist(movie)}
+                        title="Save to Wishlist"
+                        className="absolute bottom-3 right-3 p-2 rounded-full bg-white/90 hover:bg-white text-rose-500 shadow-md border border-slate-200 transition-transform hover:scale-110 cursor-pointer"
+                      >
+                        <Heart className={`w-4 h-4 ${wishlistIds.includes(movie._id) ? 'fill-rose-500 text-rose-500' : 'text-slate-600'}`} />
+                      </button>
                     </div>
 
                     {/* Content Details */}

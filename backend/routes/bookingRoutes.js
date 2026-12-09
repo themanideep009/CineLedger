@@ -1,18 +1,24 @@
 const express = require('express');
 const router = express.Router();
-const crypto = require('crypto');
 const QRCode = require('qrcode');
 const Show = require('../models/Show');
 const Booking = require('../models/Booking');
 const Ticket = require('../models/Ticket');
+const PaymentTransaction = require('../models/PaymentTransaction');
 const { verifyToken } = require('../middleware/auth');
 const { logAuditEvent } = require('../middleware/audit');
 const { dispatchTicketNotifications } = require('../services/notificationService');
+const {
+  generateGatewayId,
+  calculateOrderPricing,
+  generatePaymentSignature,
+  generateTicketHmac,
+} = require('../services/paymentGatewayService');
 
-// Atomic Seat Booking Endpoint (Online + Counter)
+// Atomic Seat Booking Endpoint (Counter POS + Direct API / Backward-Compatible Checkout)
 router.post('/', verifyToken, async (req, res) => {
   try {
-    const { showId, seatIds, customerName, customerEmail, customerPhone, paymentMethod, source } = req.body;
+    const { showId, seatIds, customerName, customerEmail, customerPhone, paymentMethod, source, promoCode } = req.body;
 
     if (!showId || !seatIds || !Array.isArray(seatIds) || seatIds.length === 0) {
       return res.status(400).json({ message: 'showId and a non-empty seatIds array are required.' });
@@ -30,7 +36,7 @@ router.post('/', verifyToken, async (req, res) => {
       return res.status(403).json({ message: 'Only Theatre Admins can issue counter bookings.' });
     }
 
-    // 1. Fetch Show and compute total amount
+    // 1. Fetch Show and compute pricing
     const show = await Show.findById(showId).populate('movieId theatreId screenId');
     if (!show) {
       return res.status(404).json({ message: 'Show not found.' });
@@ -40,8 +46,20 @@ router.post('/', verifyToken, async (req, res) => {
       return res.status(400).json({ message: 'Cannot book seats for a show that is not active.' });
     }
 
-    const totalAmount = show.price * seatIds.length;
+    const pricing = calculateOrderPricing({
+      seatPrice: show.price,
+      seatIds,
+      promoCode: promoCode || '',
+      source: bookingSource,
+    });
+
+    if (pricing.error) {
+      return res.status(400).json({ message: pricing.error });
+    }
+
+    const totalAmount = bookingSource === 'counter' ? pricing.baseAmount : pricing.finalAmount;
     const clientCustomerName = customerName || req.user.name;
+    const resolvedMethod = (paymentMethod || (bookingSource === 'counter' ? 'CASH' : 'MOCK_ONLINE')).toUpperCase();
 
     // 2. ATOMIC SEAT LOCK (Race-Condition Safe)
     const updatedShow = await Show.findOneAndUpdate(
@@ -62,6 +80,9 @@ router.post('/', verifyToken, async (req, res) => {
       });
     }
 
+    const orderId = generateGatewayId('order_CL');
+    const paymentId = generateGatewayId('pay_CL');
+
     // 3. Create Booking Record
     const booking = new Booking({
       showId,
@@ -69,17 +90,74 @@ router.post('/', verifyToken, async (req, res) => {
       customerName: clientCustomerName,
       customerPhone: customerPhone || req.user.phone || '',
       seatIds,
+      baseAmount: pricing.baseAmount,
+      convenienceFee: bookingSource === 'counter' ? 0 : pricing.convenienceFee,
+      gstAmount: bookingSource === 'counter' ? 0 : pricing.gstAmount,
+      discountAmount: pricing.discountAmount,
+      promoCode: pricing.appliedPromo,
       totalAmount,
-      paymentMethod: paymentMethod || (bookingSource === 'counter' ? 'CASH' : 'MOCK_ONLINE'),
+      paymentMethod: resolvedMethod,
       paymentStatus: 'COMPLETED',
+      orderId,
+      paymentId,
       source: bookingSource,
       status: 'CONFIRMED',
     });
 
     await booking.save();
 
-    // 4. Generate QR Ticket
+    // Record unified PaymentTransaction
+    const paymentSig = generatePaymentSignature({
+      orderId,
+      paymentId,
+      finalAmount: totalAmount,
+      currency: 'INR',
+    });
+
+    const tx = new PaymentTransaction({
+      orderId,
+      paymentId,
+      bookingId: booking._id,
+      userId: req.user._id,
+      showId: show._id,
+      seatIds,
+      baseAmount: pricing.baseAmount,
+      convenienceFee: bookingSource === 'counter' ? 0 : pricing.convenienceFee,
+      gstAmount: bookingSource === 'counter' ? 0 : pricing.gstAmount,
+      discountAmount: pricing.discountAmount,
+      promoCode: pricing.appliedPromo,
+      finalAmount: totalAmount,
+      currency: 'INR',
+      method: resolvedMethod,
+      methodDetails: {
+        type: resolvedMethod,
+        desk: bookingSource === 'counter' ? 'Counter POS' : 'Direct Checkout',
+      },
+      status: 'CAPTURED',
+      hmacSignature: paymentSig,
+      customerName: clientCustomerName,
+      customerEmail: customerEmail || req.user.email || '',
+      customerPhone: customerPhone || req.user.phone || '',
+      events: [
+        {
+          status: 'CAPTURED',
+          message: `${bookingSource.toUpperCase()} booking payment captured via ${resolvedMethod}`,
+        },
+      ],
+    });
+    await tx.save();
+
+    booking.paymentTransactionId = tx._id;
+    await booking.save();
+
+    // 4. Generate Cryptographically Signed QR Ticket
     const ticketId = `CL-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
+    const ticketHmac = generateTicketHmac({
+      ticketId,
+      bookingId: booking._id,
+      showId,
+      seatIds,
+    });
 
     const qrDataObj = {
       ticketId,
@@ -87,6 +165,7 @@ router.post('/', verifyToken, async (req, res) => {
       showId,
       movieTitle: show.movieId?.title || 'Movie Ticket',
       seatIds,
+      hmac: ticketHmac.slice(0, 24),
       issuedAt: new Date().toISOString(),
     };
 
@@ -97,6 +176,7 @@ router.post('/', verifyToken, async (req, res) => {
       bookingId: booking._id,
       ticketId,
       qrPayload,
+      hmacSignature: ticketHmac,
       status: 'ISSUED',
     });
 
@@ -113,6 +193,7 @@ router.post('/', verifyToken, async (req, res) => {
         seats: seatIds,
         totalAmount,
         source: bookingSource,
+        paymentId,
         showId,
       },
     });
@@ -134,6 +215,7 @@ router.post('/', verifyToken, async (req, res) => {
         id: ticket._id,
         ticketId: ticket.ticketId,
         status: ticket.status,
+        hmacSignature: ticket.hmacSignature,
         qrCodeDataUrl,
       },
       notifications: notificationResults,

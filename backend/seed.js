@@ -11,7 +11,9 @@ const Booking = require('./models/Booking');
 const Ticket = require('./models/Ticket');
 const Collection = require('./models/Collection');
 const AuditLog = require('./models/AuditLog');
+const PaymentTransaction = require('./models/PaymentTransaction');
 const { runAggregation } = require('./jobs/aggregationJob');
+const { generateTicketHmac, generatePaymentSignature, generateGatewayId } = require('./services/paymentGatewayService');
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/cineledger';
 
@@ -29,6 +31,7 @@ const seedDatabase = async () => {
       Show.deleteMany({}),
       Booking.deleteMany({}),
       Ticket.deleteMany({}),
+      PaymentTransaction.deleteMany({}),
       Collection.deleteMany({}),
       AuditLog.deleteMany({}),
     ]);
@@ -615,82 +618,206 @@ const seedDatabase = async () => {
     });
 
 
-    // 6. Create Seed Bookings & Verified Tickets
-    console.log('[Seed Engine] Creating Seed Bookings & QR Verification Tickets...');
+    // 6. Create Seed Bookings, Payment Transactions & Verified Tickets
+    console.log('[Seed Engine] Creating Seed Bookings, CinePay Transactions & QR Verification Tickets...');
+    const order1Id = generateGatewayId('order_CL');
+    const pay1Id = generateGatewayId('pay_CL');
     const booking1 = await Booking.create({
       showId: show1._id,
       customerId: customer._id,
       customerName: customer.name,
       customerPhone: '+91 9876543210',
       seatIds: ['A1', 'A2'],
-      totalAmount: 700,
-      paymentMethod: 'MOCK_ONLINE',
+      baseAmount: 700,
+      convenienceFee: 36,
+      gstAmount: 6,
+      discountAmount: 0,
+      totalAmount: 742,
+      paymentMethod: 'UPI',
       paymentStatus: 'COMPLETED',
+      orderId: order1Id,
+      paymentId: pay1Id,
       source: 'online',
       status: 'CONFIRMED',
     });
 
+    const tx1 = await PaymentTransaction.create({
+      orderId: order1Id,
+      paymentId: pay1Id,
+      bookingId: booking1._id,
+      userId: customer._id,
+      showId: show1._id,
+      seatIds: ['A1', 'A2'],
+      baseAmount: 700,
+      convenienceFee: 36,
+      gstAmount: 6,
+      discountAmount: 0,
+      finalAmount: 742,
+      currency: 'INR',
+      method: 'UPI',
+      methodDetails: { type: 'UPI', vpa: 'manideep@okicici', upiApp: 'GPay' },
+      status: 'CAPTURED',
+      hmacSignature: generatePaymentSignature({ orderId: order1Id, paymentId: pay1Id, finalAmount: 742 }),
+      customerName: customer.name,
+      customerEmail: customer.email,
+      customerPhone: '+91 9876543210',
+      events: [
+        { status: 'CREATED', message: 'CinePay order initialized' },
+        { status: 'CAPTURED', message: `Captured ₹742 via UPI (${pay1Id})` },
+      ],
+    });
+    booking1.paymentTransactionId = tx1._id;
+    await booking1.save();
+
     const ticket1Id = 'CL-MUM-8X91';
+    const ticket1Hmac = generateTicketHmac({
+      ticketId: ticket1Id,
+      bookingId: booking1._id,
+      showId: show1._id,
+      seatIds: ['A1', 'A2'],
+    });
     const qrPayload1 = JSON.stringify({
       ticketId: ticket1Id,
       bookingId: booking1._id,
       showId: show1._id,
       movieTitle: movie1.title,
       seatIds: ['A1', 'A2'],
+      hmac: ticket1Hmac.slice(0, 24),
     });
 
     await Ticket.create({
       bookingId: booking1._id,
       ticketId: ticket1Id,
       qrPayload: qrPayload1,
+      hmacSignature: ticket1Hmac,
       status: 'ISSUED',
     });
 
     // Counter Booking Example (Walk-in guest)
+    const order2Id = generateGatewayId('order_CL');
+    const pay2Id = generateGatewayId('pay_CL');
     const booking2 = await Booking.create({
       showId: show1._id,
       customerName: 'Walk-in Counter Guest',
       seatIds: ['B5', 'B6'],
+      baseAmount: 700,
       totalAmount: 700,
       paymentMethod: 'CASH',
       paymentStatus: 'COMPLETED',
+      orderId: order2Id,
+      paymentId: pay2Id,
       source: 'counter',
       status: 'CONFIRMED',
     });
 
+    const tx2 = await PaymentTransaction.create({
+      orderId: order2Id,
+      paymentId: pay2Id,
+      bookingId: booking2._id,
+      userId: theatreAdmin1._id,
+      showId: show1._id,
+      seatIds: ['B5', 'B6'],
+      baseAmount: 700,
+      convenienceFee: 0,
+      gstAmount: 0,
+      discountAmount: 0,
+      finalAmount: 700,
+      currency: 'INR',
+      method: 'CASH',
+      methodDetails: { type: 'CASH', desk: 'PVR Counter POS' },
+      status: 'CAPTURED',
+      hmacSignature: generatePaymentSignature({ orderId: order2Id, paymentId: pay2Id, finalAmount: 700 }),
+      customerName: 'Walk-in Counter Guest',
+      events: [{ status: 'CAPTURED', message: 'Counter POS cash collected' }],
+    });
+    booking2.paymentTransactionId = tx2._id;
+    await booking2.save();
+
     const ticket2Id = 'CL-CNT-9922';
+    const ticket2Hmac = generateTicketHmac({
+      ticketId: ticket2Id,
+      bookingId: booking2._id,
+      showId: show1._id,
+      seatIds: ['B5', 'B6'],
+    });
     const qrPayload2 = JSON.stringify({
       ticketId: ticket2Id,
       bookingId: booking2._id,
       showId: show1._id,
       movieTitle: movie1.title,
       seatIds: ['B5', 'B6'],
+      hmac: ticket2Hmac.slice(0, 24),
     });
 
     await Ticket.create({
       bookingId: booking2._id,
       ticketId: ticket2Id,
       qrPayload: qrPayload2,
+      hmacSignature: ticket2Hmac,
       status: 'USED',
       scannedAt: new Date(),
       scannedBy: theatreAdmin1._id,
     });
 
     // Booking 3 for Pushpa 2
+    const order3Id = generateGatewayId('order_CL');
+    const pay3Id = generateGatewayId('pay_CL');
     const booking3 = await Booking.create({
       showId: show4._id,
       customerId: customer._id,
       customerName: customer.name,
       customerPhone: '+91 9876543210',
       seatIds: ['C1', 'C2'],
-      totalAmount: 760,
-      paymentMethod: 'MOCK_ONLINE',
+      baseAmount: 760,
+      convenienceFee: 36,
+      gstAmount: 6,
+      discountAmount: 100,
+      promoCode: 'FLAT100',
+      totalAmount: 702,
+      paymentMethod: 'CARD',
       paymentStatus: 'COMPLETED',
+      orderId: order3Id,
+      paymentId: pay3Id,
       source: 'online',
       status: 'CONFIRMED',
     });
 
+    const tx3 = await PaymentTransaction.create({
+      orderId: order3Id,
+      paymentId: pay3Id,
+      bookingId: booking3._id,
+      userId: customer._id,
+      showId: show4._id,
+      seatIds: ['C1', 'C2'],
+      baseAmount: 760,
+      convenienceFee: 36,
+      gstAmount: 6,
+      discountAmount: 100,
+      promoCode: 'FLAT100',
+      finalAmount: 702,
+      currency: 'INR',
+      method: 'CARD',
+      methodDetails: { type: 'CARD', brand: 'Visa', last4: '4242', cardHolder: 'Manideep Sai' },
+      status: 'CAPTURED',
+      hmacSignature: generatePaymentSignature({ orderId: order3Id, paymentId: pay3Id, finalAmount: 702 }),
+      customerName: customer.name,
+      customerEmail: customer.email,
+      customerPhone: '+91 9876543210',
+      events: [
+        { status: 'CREATED', message: 'CinePay order initialized with promo FLAT100' },
+        { status: 'CAPTURED', message: `Captured ₹702 via Visa •••• 4242 (${pay3Id})` },
+      ],
+    });
+    booking3.paymentTransactionId = tx3._id;
+    await booking3.save();
+
     const ticket3Id = 'CL-MUM-4A12';
+    const ticket3Hmac = generateTicketHmac({
+      ticketId: ticket3Id,
+      bookingId: booking3._id,
+      showId: show4._id,
+      seatIds: ['C1', 'C2'],
+    });
     await Ticket.create({
       bookingId: booking3._id,
       ticketId: ticket3Id,
@@ -700,7 +827,9 @@ const seedDatabase = async () => {
         showId: show4._id,
         movieTitle: movie4.title,
         seatIds: ['C1', 'C2'],
+        hmac: ticket3Hmac.slice(0, 24),
       }),
+      hmacSignature: ticket3Hmac,
       status: 'ISSUED',
     });
 

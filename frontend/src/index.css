@@ -63,6 +63,10 @@ body:not(.dark) .glass-card-hover:hover {
   @apply bg-gradient-to-r from-emerald-600 via-teal-500 to-emerald-400 bg-clip-text text-transparent font-extrabold;
 }
 
+.gradient-gold {
+  @apply bg-gradient-to-r from-amber-600 via-amber-500 to-yellow-500 bg-clip-text text-transparent font-extrabold;
+}
+
 .gradient-accent-bg {
   background: linear-gradient(135deg, #059669 0%, #10b981 50%, #047857 100%);
 }
@@ -78,6 +82,26 @@ body:not(.dark) .glass-card-hover:hover {
 @keyframes progress {
   0% { width: 0%; }
   100% { width: 100%; }
+}
+
+@keyframes laserBeam {
+  0% { transform: translateY(0); }
+  50% { transform: translateY(180px); }
+  100% { transform: translateY(0); }
+}
+
+.animate-laserBeam {
+  animation: laserBeam 2.6s ease-in-out infinite;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fadeIn,
+.animate-fade-in {
+  animation: fadeIn 0.25s ease-out;
 }
 
 /* Dark Mode Overrides */

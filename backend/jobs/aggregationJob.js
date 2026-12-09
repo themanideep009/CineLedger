@@ -52,18 +52,12 @@ const runAggregation = async (triggeredBy = null) => {
       item.revenue += b.totalAmount;
     }
 
+    // Clear stale internal records before writing fresh rollups (ensures cancelled bookings are reflected accurately)
+    await Collection.deleteMany({ source: 'internal' });
+
     // Save internal aggregated records
     for (const data of internalMap.values()) {
-      await Collection.findOneAndUpdate(
-        {
-          movieId: data.movieId,
-          theatreId: data.theatreId,
-          date: data.date,
-          source: 'internal',
-        },
-        data,
-        { upsert: true, new: true }
-      );
+      await Collection.create(data);
     }
 
     // 2. Process External Adapter (Simulated BookMyShow) Data

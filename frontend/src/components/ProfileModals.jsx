@@ -28,17 +28,26 @@ export const EditProfileModal = ({ isOpen, onClose, user, onUpdateUser }) => {
   const [phone, setPhone] = useState(user?.phone || '');
   const [email, setEmail] = useState(user?.email || '');
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onUpdateUser({ name, phone, email });
+    setErrorMsg('');
+    setSaving(true);
+    const result = await onUpdateUser({ name, phone, email });
+    setSaving(false);
+    if (result && !result.success) {
+      setErrorMsg(result.error || 'Could not update profile.');
+      return;
+    }
     setSaved(true);
     setTimeout(() => {
       setSaved(false);
       onClose();
-    }, 1000);
+    }, 900);
   };
 
   return (
@@ -55,6 +64,11 @@ export const EditProfileModal = ({ isOpen, onClose, user, onUpdateUser }) => {
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {errorMsg && (
+            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-semibold">
+              {errorMsg}
+            </div>
+          )}
           <div>
             <label className="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">
               Full Name
@@ -106,13 +120,15 @@ export const EditProfileModal = ({ isOpen, onClose, user, onUpdateUser }) => {
           <div className="pt-2">
             <button
               type="submit"
-              disabled={saved}
+              disabled={saved || saving}
               className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
             >
               {saved ? (
                 <>
                   <Check className="w-4 h-4 text-white" /> Profile Saved Successfully!
                 </>
+              ) : saving ? (
+                'Saving...'
               ) : (
                 'Save Changes'
               )}
@@ -222,27 +238,35 @@ export const NotificationsModal = ({ isOpen, onClose }) => {
    ========================================== */
 export const WishlistModal = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
-  const [wishlist, setWishlist] = useState([
-    {
-      id: 'w1',
-      title: 'Pushpa 2: The Rule',
-      genre: 'Action • Telugu/Hindi',
-      rating: '9.4',
-      poster: '/posters/pushpa2.jpg',
-    },
-    {
-      id: 'w2',
-      title: 'Kalki 2898 AD',
-      genre: 'Sci-Fi • Hindi/Telugu',
-      rating: '9.1',
-      poster: '/posters/kalki.jpg',
-    },
-  ]);
+  const [wishlist, setWishlist] = useState(() => {
+    try {
+      const saved = localStorage.getItem('cineledger_wishlist');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return [
+      {
+        id: 'w1',
+        title: 'Pushpa 2: The Rule',
+        genre: 'Action • Telugu/Hindi',
+        poster: '/posters/pushpa2.jpg',
+      },
+      {
+        id: 'w2',
+        title: 'Kalki 2898 AD',
+        genre: 'Sci-Fi • Hindi/Telugu',
+        poster: '/posters/kalki.jpg',
+      },
+    ];
+  });
 
   if (!isOpen) return null;
 
   const removeItem = (id) => {
-    setWishlist(wishlist.filter((item) => item.id !== id));
+    const next = wishlist.filter((item) => item.id !== id);
+    setWishlist(next);
+    try {
+      localStorage.setItem('cineledger_wishlist', JSON.stringify(next));
+    } catch {}
   };
 
   return (

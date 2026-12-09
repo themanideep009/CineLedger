@@ -87,8 +87,10 @@ export const SeatMapPage = () => {
     return () => clearInterval(interval);
   }, [selectedSeats.length, holdTimer]);
 
-  const rows = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-  const cols = Array.from({ length: 10 }, (_, i) => i + 1);
+  const numRows = show?.screenId?.rows || 8;
+  const numCols = show?.screenId?.cols || 10;
+  const rows = Array.from({ length: numRows }, (_, i) => String.fromCharCode(65 + i));
+  const cols = Array.from({ length: numCols }, (_, i) => i + 1);
 
   const isSeatBooked = (seatCode) => {
     return show?.bookedSeats?.includes(seatCode);
@@ -147,6 +149,28 @@ export const SeatMapPage = () => {
       // Direct submit for Counter mode
       executeBookingSubmit({ paymentMethod });
     }
+  };
+
+  const handleGatewaySuccess = (gatewayData) => {
+    setIsPaymentModalOpen(false);
+    addToast({
+      title: 'Payment Verified & Ticket Confirmed! 🎟️',
+      message: `Payment ${gatewayData.transaction?.paymentId || ''} captured. QR Pass sent to ${customerEmail || user?.email || 'your email'}!`,
+      type: 'success',
+    });
+
+    if (gatewayData.ticket?.ticketId) {
+      navigate(`/ticket/${gatewayData.ticket.ticketId}`);
+    } else {
+      navigate('/my-bookings');
+    }
+  };
+
+  const handleSeatConflictFromGateway = async (conflictMsg) => {
+    setIsPaymentModalOpen(false);
+    setConflictError(conflictMsg || 'One or more selected seats were reserved by another user.');
+    setSelectedSeats([]);
+    await fetchShowDetails();
   };
 
   const executeBookingSubmit = async (paymentDetails = {}) => {
@@ -592,14 +616,19 @@ export const SeatMapPage = () => {
         </div>
       </div>
 
-      {/* Simulated Payment Gateway Modal */}
+      {/* CinePay Payment Gateway Modal */}
       <PaymentModal
         isOpen={isPaymentModalOpen}
         onClose={() => setIsPaymentModalOpen(false)}
-        onPaymentSuccess={executeBookingSubmit}
+        onPaymentSuccess={handleGatewaySuccess}
+        onSeatConflict={handleSeatConflictFromGateway}
         totalAmount={totalAmount}
+        showId={showId}
         showTitle={show.movieId?.title || 'Movie Ticket'}
         seats={selectedSeats}
+        customerName={customerName || user?.name || 'Customer Guest'}
+        customerEmail={customerEmail || user?.email || ''}
+        customerPhone={customerPhone || user?.phone || ''}
       />
     </div>
   );

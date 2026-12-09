@@ -23,7 +23,7 @@ import {
 } from './ProfileModals';
 
 export const CustomerProfileDrawer = ({ isOpen, onClose }) => {
-  const { user, logout } = useAuth();
+  const { user, logout, updateProfile } = useAuth();
   const navigate = useNavigate();
 
   // Active modal state
@@ -42,10 +42,8 @@ export const CustomerProfileDrawer = ({ isOpen, onClose }) => {
     navigate('/');
   };
 
-  const handleUpdateUser = (updatedData) => {
-    if (user) {
-      Object.assign(user, updatedData);
-    }
+  const handleUpdateUser = async (updatedData) => {
+    return updateProfile(updatedData);
   };
 
   const userName = user?.name || (user?.email ? user.email.split('@')[0] : 'Movie Buff');

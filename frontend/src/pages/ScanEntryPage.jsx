@@ -8,6 +8,7 @@ export const ScanEntryPage = () => {
   const { addToast } = useToast();
   const [inputCode, setInputCode] = useState('');
   const [scanning, setScanning] = useState(false);
+  const [cameraError, setCameraError] = useState('');
   const [scanResult, setScanResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(true);
@@ -54,6 +55,7 @@ export const ScanEntryPage = () => {
       const resultObj = {
         status: res.status,
         valid: data.valid,
+        scanStatus: data.status,
         message: data.message,
         ticket: data.ticket,
         timestamp: new Date(),
@@ -86,6 +88,7 @@ export const ScanEntryPage = () => {
 
   const startCameraScanner = async () => {
     try {
+      setCameraError('');
       setScanResult(null);
       setScanning(true);
       const html5QrCode = new Html5Qrcode('qr-reader');
@@ -105,6 +108,7 @@ export const ScanEntryPage = () => {
     } catch (err) {
       console.error('Camera error:', err);
       setScanning(false);
+      setCameraError('Webcam not accessible or permission denied. You can paste or enter Ticket IDs manually below.');
     }
   };
 
@@ -112,25 +116,25 @@ export const ScanEntryPage = () => {
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 p-2 px-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold mb-1">
-            <QrCode className="w-4 h-4" /> Live Gate Entry Station
+          <div className="inline-flex items-center gap-1.5 py-1.5 px-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold mb-1.5">
+            <QrCode className="w-4 h-4 text-emerald-600" /> Live Gate Entry Station
           </div>
-          <h1 className="text-2xl font-bold text-white">Gate Scanner & Ticket Verification Engine</h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Validate digital or printed QR tickets at entrance gates to prevent duplicate entry reuse.
+          <h1 className="text-2xl font-extrabold text-slate-900">Gate Scanner & Ticket Verification Engine</h1>
+          <p className="text-xs text-slate-600 mt-0.5">
+            Validate digital or printed HMAC-signed QR tickets at entrance gates to prevent duplicate entry reuse.
           </p>
         </div>
 
         {/* Mute Audio Switch */}
         <button
           onClick={() => setAudioEnabled(!audioEnabled)}
-          className={`px-3 py-2 rounded-xl text-xs font-semibold border flex items-center gap-2 transition-all ${
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold border flex items-center gap-2 transition-all cursor-pointer ${
             audioEnabled
-              ? 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30'
-              : 'bg-slate-900 text-slate-400 border-slate-800'
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              : 'bg-white text-slate-600 border-slate-200'
           }`}
         >
-          {audioEnabled ? <Volume2 className="w-4 h-4 text-cyan-400" /> : <VolumeX className="w-4 h-4" />}
+          {audioEnabled ? <Volume2 className="w-4 h-4 text-emerald-600" /> : <VolumeX className="w-4 h-4" />}
           <span>{audioEnabled ? 'Synth Chime Sound ON' : 'Sound Muted'}</span>
         </button>
       </div>
@@ -138,18 +142,23 @@ export const ScanEntryPage = () => {
       {/* Main Grid: Scanner & History */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Scanner Viewport */}
-        <div className="lg:col-span-2 glass-panel p-6 rounded-3xl border border-slate-800 space-y-6 shadow-2xl">
+        <div className="lg:col-span-2 bg-white p-6 rounded-3xl border border-slate-200 space-y-6 shadow-md">
           {/* Camera Scanner Viewport */}
           <div className="relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 min-h-[220px] flex items-center justify-center p-4">
             <div id="qr-reader" className="w-full max-w-sm overflow-hidden rounded-xl" />
 
             {!scanning && (
               <div className="text-center space-y-3 py-6">
-                <Camera className="w-12 h-12 text-slate-600 mx-auto" />
-                <div className="text-xs text-slate-400">Webcam scanner ready</div>
+                <Camera className="w-12 h-12 text-slate-400 mx-auto" />
+                <div className="text-xs text-slate-300 font-medium">Webcam scanner ready</div>
+                {cameraError && (
+                  <div className="text-[11px] text-amber-300 bg-amber-950/60 border border-amber-500/40 px-3 py-1.5 rounded-lg max-w-sm mx-auto">
+                    {cameraError}
+                  </div>
+                )}
                 <button
                   onClick={startCameraScanner}
-                  className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/20 transition-all inline-flex items-center gap-1.5"
+                  className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/20 transition-all inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Camera className="w-4 h-4" /> Start Webcam Scanner
                 </button>
@@ -159,7 +168,7 @@ export const ScanEntryPage = () => {
             {scanning && (
               <button
                 onClick={stopCameraScanner}
-                className="absolute top-3 right-3 px-3 py-1 bg-rose-500/80 text-white rounded-lg text-xs font-bold"
+                className="absolute top-3 right-3 px-3 py-1 bg-rose-500 text-white rounded-lg text-xs font-bold cursor-pointer"
               >
                 Stop Camera
               </button>
@@ -168,8 +177,8 @@ export const ScanEntryPage = () => {
 
           {/* Manual Input Code Form */}
           <div className="space-y-2">
-            <label className="block text-xs font-medium text-slate-300">
-              Manual Ticket ID or QR Code String Input
+            <label className="block text-xs font-bold text-slate-700">
+              Manual Ticket ID or QR JSON Payload Input
             </label>
             <div className="flex gap-2">
               <div className="relative flex-1">
@@ -180,13 +189,13 @@ export const ScanEntryPage = () => {
                   value={inputCode}
                   onChange={(e) => setInputCode(e.target.value)}
                   onKeyDown={(e) => e.key === 'Enter' && verifyTicket()}
-                  className="w-full pl-9 pr-3 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-sm text-white focus:outline-none focus:border-emerald-500 font-mono"
+                  className="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 font-mono"
                 />
               </div>
               <button
                 onClick={() => verifyTicket()}
                 disabled={loading || !inputCode}
-                className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl transition-all disabled:opacity-50"
+                className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl transition-all disabled:opacity-50 cursor-pointer"
               >
                 {loading ? 'Verifying...' : 'Verify Ticket'}
               </button>
@@ -194,14 +203,14 @@ export const ScanEntryPage = () => {
           </div>
 
           {/* Quick Test Demo Codes */}
-          <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-slate-500">Quick Test Codes:</span>
+          <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-slate-500 font-semibold">Quick Test Codes:</span>
             <button
               onClick={() => {
                 setInputCode('CL-MUM-8X91');
                 verifyTicket('CL-MUM-8X91');
               }}
-              className="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-cyan-300 font-mono border border-slate-800"
+              className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-mono font-bold border border-emerald-200 cursor-pointer"
             >
               CL-MUM-8X91 (Valid)
             </button>
@@ -210,7 +219,7 @@ export const ScanEntryPage = () => {
                 setInputCode('CL-CNT-9922');
                 verifyTicket('CL-CNT-9922');
               }}
-              className="px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-amber-300 font-mono border border-slate-800"
+              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-mono font-bold border border-amber-200 cursor-pointer"
             >
               CL-CNT-9922 (Already Used)
             </button>
@@ -218,14 +227,14 @@ export const ScanEntryPage = () => {
         </div>
 
         {/* Right 1 Col: Live Gate Log History Feed */}
-        <div className="glass-panel p-5 rounded-3xl border border-slate-800 space-y-4">
-          <h2 className="text-sm font-bold text-white flex items-center gap-2">
-            <History className="w-4 h-4 text-cyan-400" /> Recent Gate Scan Stream
+        <div className="bg-white p-5 rounded-3xl border border-slate-200 space-y-4 shadow-md">
+          <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+            <History className="w-4 h-4 text-emerald-600" /> Recent Gate Scan Stream
           </h2>
 
           <div className="space-y-2 max-h-[350px] overflow-y-auto pr-1">
             {scanHistory.length === 0 ? (
-              <div className="text-center py-10 text-slate-500 text-xs italic">
+              <div className="text-center py-10 text-slate-400 text-xs italic">
                 No tickets scanned in this gate session yet.
               </div>
             ) : (
@@ -234,8 +243,8 @@ export const ScanEntryPage = () => {
                   key={idx}
                   className={`p-3 rounded-xl border text-xs font-mono space-y-1 ${
                     item.valid
-                      ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-200'
-                      : 'bg-rose-950/40 border-rose-500/40 text-rose-200'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                      : 'bg-rose-50 border-rose-200 text-rose-900'
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -253,21 +262,21 @@ export const ScanEntryPage = () => {
       {/* Verification Result Flash Banner */}
       {scanResult && (
         <div
-          className={`p-6 rounded-3xl border shadow-2xl transition-all ${
+          className={`p-6 rounded-3xl border shadow-xl transition-all ${
             scanResult.valid
-              ? 'bg-emerald-950/80 border-emerald-500 text-emerald-100 glow-emerald'
-              : scanResult.status === 'USED'
-              ? 'bg-amber-950/80 border-amber-500 text-amber-100'
-              : 'bg-rose-950/80 border-rose-500 text-rose-100'
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+              : scanResult.scanStatus === 'USED'
+              ? 'bg-amber-50 border-amber-300 text-amber-950'
+              : 'bg-rose-50 border-rose-300 text-rose-950'
           }`}
         >
           <div className="flex items-start gap-4">
             {scanResult.valid ? (
-              <CheckCircle2 className="w-10 h-10 text-emerald-400 shrink-0 mt-1" />
-            ) : scanResult.status === 'USED' ? (
-              <AlertOctagon className="w-10 h-10 text-amber-400 shrink-0 mt-1" />
+              <CheckCircle2 className="w-10 h-10 text-emerald-600 shrink-0 mt-1" />
+            ) : scanResult.scanStatus === 'USED' ? (
+              <AlertOctagon className="w-10 h-10 text-amber-600 shrink-0 mt-1" />
             ) : (
-              <XCircle className="w-10 h-10 text-rose-400 shrink-0 mt-1" />
+              <XCircle className="w-10 h-10 text-rose-600 shrink-0 mt-1" />
             )}
 
             <div className="space-y-3 flex-1">
@@ -275,30 +284,30 @@ export const ScanEntryPage = () => {
                 <h2 className="text-lg font-extrabold tracking-wide uppercase">
                   {scanResult.valid
                     ? '✅ ENTRY GRANTED — TICKET VALID'
-                    : scanResult.status === 'USED'
+                    : scanResult.scanStatus === 'USED'
                     ? '⚠️ DUPLICATE ENTRY DENIED'
-                    : '❌ INVALID TICKET'}
+                    : '❌ INVALID / REVOKED TICKET'}
                 </h2>
-                <p className="text-xs opacity-90 mt-0.5">{scanResult.message}</p>
+                <p className="text-xs opacity-90 mt-0.5 font-medium">{scanResult.message}</p>
               </div>
 
               {scanResult.ticket && (
-                <div className="p-3 bg-black/40 rounded-xl space-y-1 text-xs font-mono border border-white/10">
+                <div className="p-3 bg-white/80 rounded-xl space-y-1 text-xs font-mono border border-slate-200">
                   <div className="flex items-center gap-2">
-                    <Ticket className="w-4 h-4 text-cyan-400" />
+                    <Ticket className="w-4 h-4 text-emerald-600" />
                     <span>
-                      Ticket ID: <span className="font-bold text-white">{scanResult.ticket.ticketId}</span>
+                      Ticket ID: <span className="font-bold text-slate-900">{scanResult.ticket.ticketId}</span>
                     </span>
                   </div>
                   <div>
                     Seats:{' '}
-                    <span className="font-bold text-white">
+                    <span className="font-bold text-slate-900">
                       {scanResult.ticket.bookingId?.seatIds?.join(', ')}
                     </span>
                   </div>
                   <div>
                     Movie:{' '}
-                    <span className="text-white">
+                    <span className="font-semibold text-slate-900">
                       {scanResult.ticket.bookingId?.showId?.movieId?.title}
                     </span>
                   </div>

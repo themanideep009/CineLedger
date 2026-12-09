@@ -291,6 +291,54 @@ router.get('/me', verifyToken, async (req, res) => {
   });
 });
 
+// Update current user profile (Persist name, phone, email to MongoDB)
+router.put('/profile', verifyToken, async (req, res) => {
+  try {
+    const { name, phone, email } = req.body;
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    if (name && name.trim()) user.name = name.trim();
+    if (phone !== undefined) user.phone = phone.trim() || undefined;
+    if (email && email.trim() && email.trim().toLowerCase() !== user.email) {
+      const existingEmail = await User.findOne({ email: email.trim().toLowerCase(), _id: { $ne: user._id } });
+      if (existingEmail) {
+        return res.status(400).json({ message: 'Another account already uses this email address.' });
+      }
+      user.email = email.trim().toLowerCase();
+    }
+
+    await user.save();
+
+    await logAuditEvent({
+      actor: user,
+      action: 'USER_PROFILE_UPDATED',
+      entityType: 'User',
+      entityId: user._id,
+      details: { name: user.name, phone: user.phone, email: user.email },
+    });
+
+    res.json({
+      message: 'Profile updated successfully.',
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        producerCompany: user.producerCompany,
+        theatreId: user.theatreId,
+        authProvider: user.authProvider,
+        picture: user.picture,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Error updating profile.', error: error.message });
+  }
+});
+
 // Super Admin creation of Theatre Admin & Producer accounts
 router.post('/create-user', verifyToken, requireRole(['SUPER_ADMIN']), async (req, res) => {
   try {

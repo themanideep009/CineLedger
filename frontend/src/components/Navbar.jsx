@@ -180,6 +180,23 @@ export const Navbar = () => {
                   <Trophy className="w-4 h-4 text-cyan-400" /> Sports & IPL Cricket
                 </Link>
 
+                {user?.role === 'THEATRE_ADMIN' && (
+                  <>
+                    <Link
+                      to="/theatre-dashboard"
+                      className="flex items-center gap-1.5 text-cyan-300 hover:text-cyan-200 transition-colors font-extrabold"
+                    >
+                      <TrendingUp className="w-4 h-4 text-cyan-400" /> Theatre Ops & POS
+                    </Link>
+                    <Link
+                      to="/scan-entry"
+                      className="flex items-center gap-1.5 text-emerald-300 hover:text-emerald-200 transition-colors font-extrabold"
+                    >
+                      <QrCode className="w-4 h-4 text-emerald-400" /> Gate Scanner
+                    </Link>
+                  </>
+                )}
+
                 {user?.role === 'PRODUCER' && (
                   <Link
                     to="/collections-dashboard"
@@ -190,12 +207,26 @@ export const Navbar = () => {
                 )}
 
                 {user?.role === 'SUPER_ADMIN' && (
-                  <Link
-                    to="/admin-dashboard"
-                    className="flex items-center gap-1.5 text-rose-300 hover:text-rose-200 transition-colors font-extrabold"
-                  >
-                    <ShieldAlert className="w-4 h-4 text-rose-400" /> Admin Control
-                  </Link>
+                  <>
+                    <Link
+                      to="/admin-dashboard"
+                      className="flex items-center gap-1.5 text-rose-300 hover:text-rose-200 transition-colors font-extrabold"
+                    >
+                      <ShieldAlert className="w-4 h-4 text-rose-400" /> Admin Control
+                    </Link>
+                    <Link
+                      to="/collections-dashboard"
+                      className="flex items-center gap-1.5 text-amber-300 hover:text-amber-200 transition-colors font-extrabold"
+                    >
+                      <TrendingUp className="w-4 h-4 text-amber-400" /> Box-Office Ledger
+                    </Link>
+                    <Link
+                      to="/theatre-dashboard"
+                      className="flex items-center gap-1.5 text-cyan-300 hover:text-cyan-200 transition-colors font-extrabold"
+                    >
+                      <QrCode className="w-4 h-4 text-cyan-400" /> Theatre POS
+                    </Link>
+                  </>
                 )}
               </div>
 

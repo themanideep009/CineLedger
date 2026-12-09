@@ -109,6 +109,26 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Update profile helper
+  const updateProfile = async (payload) => {
+    try {
+      const res = await fetch('/api/auth/profile', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${localStorage.getItem('cineledger_token')}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to update profile');
+      setUser(data.user);
+      return { success: true, user: data.user };
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -121,6 +141,7 @@ export const AuthProvider = ({ children }) => {
         googleLogin,
         sendPhoneOtp,
         verifyPhoneOtp,
+        updateProfile,
       }}
     >
       {children}
